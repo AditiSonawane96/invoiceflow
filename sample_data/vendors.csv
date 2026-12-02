@@ -1,0 +1,7 @@
+vendor_id,name,address,pan,gstin,is_msme,service_type,entity_type
+V001,PixelCraft Studio Pvt Ltd,"Kothrud, Pune, Maharashtra",AABCP1234K,27AABCP1234K1Z5,yes,professional,company
+V002,Priya Sharma (Freelance Designer),"Andheri, Mumbai, Maharashtra",BXKPS4321L,,no,professional,individual
+V003,CloudNest IT Services LLP,"Whitefield, Bengaluru, Karnataka",AAJFC5678M,29AAJFC5678M1Z2,yes,contract,firm
+V004,BrightPrint Solutions,"Hadapsar, Pune, Maharashtra",AAGFB2468N,27AAGFB2468N1ZX,yes,contract,firm
+V005,Rahul Mehta Consulting,"Viman Nagar, Pune, Maharashtra",CQRPM1357P,27CQRPM1357P1Z9,no,professional,individual
+V006,EventWorks India Pvt Ltd,"Saket, New Delhi, Delhi",AACCE9753Q,07AACCE9753Q1Z4,no,contract,company

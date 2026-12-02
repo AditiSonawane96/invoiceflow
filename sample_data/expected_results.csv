@@ -1,0 +1,13 @@
+file,vendor_id,invoice_number,po_number,fee,cgst,sgst,igst,total_on_invoice,expected_status,expected_issue,expected_approvers,tds_rule,expected_tds,expected_net_payable
+01_pixelcraft_good.pdf,V001,PC/2026/045,PO-2026-101,120000,10800,10800,0,141600,Pending approval,none,"Manager, Finance lead",professional 10%,12000,129600
+02_priya_good_no_gst.pdf,V002,PS-011,PO-2026-102,40000,0,0,0,40000,Pending approval,"unregistered vendor (no GST), valid",Manager,"professional below Rs 50,000 threshold: 0",0,40000
+03_cloudnest_good_milestone2.pdf,V003,CN-INV-778,PO-2026-103,120000,0,0,21600,141600,Pending approval,none (uses remaining PO balance exactly),"Manager, Finance lead",contract firm 2%,2400,139200
+04_brightprint_good.pdf,V004,BP/112,PO-2026-104,75000,6750,6750,0,88500,Pending approval,none,"Manager, Finance lead",contract firm 2%,1500,87000
+05_rahulmehta_good_large.pdf,V005,RMC-2026-07,PO-2026-105,250000,22500,22500,0,295000,Pending approval,none,"Manager, Finance lead, Director",professional 10%,25000,270000
+06_eventworks_good.pdf,V006,EW/26/301,PO-2026-106,200000,0,0,36000,236000,Pending approval,none,"Manager, Finance lead, Director",contract company 2%,4000,232000
+07_pixelcraft_missing_po.pdf,V001,PC/2026/051,,50000,4500,4500,0,59000,Needs review,missing PO number; system should suggest PO-2026-107,"Manager, Finance lead",professional 10%,5000,after fix
+08_brightprint_over_po.pdf,V004,BP/118,PO-2026-104,95000,8550,8550,0,112100,Needs review,"fee exceeds PO balance (PO Rs 80,000)","Manager, Finance lead",contract firm 2%,1900,after fix
+09_eventworks_math_error.pdf,V006,EW/26/305,PO-2026-106,30000,0,0,5400,36400,Needs review,"total does not equal fee + GST (should be 35,400)",Manager,contract company 2%,600,after fix
+10_priya_duplicate.pdf,V002,PS-011,PO-2026-102,40000,0,0,0,40000,Blocked,duplicate of invoice PS-011 (file 02),None,n/a,0,after fix
+11_rahulmehta_bad_gstin.pdf,V005,RMC-2026-08,PO-2026-105,40000,3600,3600,0,47200,Needs review,GSTIN does not contain vendor PAN (digits swapped),Manager,professional 10%,4000,after fix
+12_pixelcraft_mixed_gst.pdf,V001,PC/2026/055,PO-2026-101,25000,2250,2250,4500,34000,Needs review,charges CGST + SGST and IGST together,Manager,professional 10%,2500,after fix

@@ -1,0 +1,6 @@
+# Web app framework for the UI screens ([pdf] adds the PDF viewer on the Review page)
+streamlit[pdf]
+# Official SDK to call Claude for invoice extraction
+anthropic
+# Loads the API key from the .env file into the environment
+python-dotenv

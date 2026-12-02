@@ -1,0 +1,8 @@
+po_number,vendor_id,description,po_amount,amount_billed,status
+PO-2026-101,V001,Brand campaign creatives,150000,0,open
+PO-2026-102,V002,Social media post designs (20 posts),40000,0,open
+PO-2026-103,V003,IT support Nov to Dec 2026 (2 milestones),240000,120000,open
+PO-2026-104,V004,Product brochure printing,80000,0,open
+PO-2026-105,V005,Market research consulting,300000,0,open
+PO-2026-106,V006,Product launch event management,250000,0,open
+PO-2026-107,V001,Website banner set,60000,0,open

@@ -1,0 +1,20 @@
+# Secrets: never commit these
+.env
+.streamlit/secrets.toml
+
+# Local database files (rebuilt from sample CSVs)
+*.db
+
+# Python virtual environment and caches
+venv/
+__pycache__/
+*.pyc
+
+# Mac system files
+.DS_Store
+
+# The original zip (its contents live in sample_data/)
+invoiceflow_sample_data.zip
+
+# Uploaded invoice PDFs (local demo files)
+uploads/
