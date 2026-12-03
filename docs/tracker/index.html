@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InvoiceFlow project board</title>
+<!--
+  InvoiceFlow project board, served by GitHub Pages.
+  To update: change statuses in the ITEMS list and the progress log below,
+  change "Last updated", then commit and push.
+-->
+<style>
+/* Colours based on Azure Boards: light grey page, white cards,
+   blue for user stories, yellow for tasks, state dots on each card */
+:root{--bg:#f8f8f8;--panel:#fff;--ink:#323130;--mute:#605e5c;--line:#e1dfdd;--col:#f3f2f1;
+  --blue:#0078d4;--story:#009ccc;--task:#f2cb1d;--green:#339933;--grey:#b2b2b2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif}
+.wrap{max-width:1300px;margin:0 auto;padding:28px 20px 48px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}
+h2{font-size:15px;font-weight:600;margin:0 0 10px}
+p{margin:0}
+.mute{color:var(--mute)}
+a{color:var(--blue)}
+/* Phases: done in green, current in blue */
+.phases{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 24px;padding:0;list-style:none}
+.phases li{font-size:13px;padding:3px 10px;border:1px solid var(--line);border-radius:2px;background:var(--panel);color:var(--mute)}
+.phases li.done{color:var(--green);border-color:#c8e1c8}
+.phases li.now{color:#fff;background:var(--blue);border-color:var(--blue)}
+/* Executive summary */
+.exec{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.14);border-top:3px solid var(--blue);padding:18px 20px;margin-bottom:24px}
+.exec-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+.exec-head h2{margin:0;font-size:17px}
+.rag{font-size:12px;font-weight:600;color:#fff;background:var(--green);padding:2px 10px;border-radius:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--col);padding:10px 12px}
+.kpi b{display:block;font-size:22px;font-weight:600}
+.kpi span{font-size:12px;color:var(--mute)}
+.pbar{height:6px;background:var(--line);margin-top:6px}
+.pbar i{display:block;height:100%;background:var(--blue)}
+.exec-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.exec-cols h3{font-size:13px;font-weight:600;margin:0 0 6px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+.exec-cols ul{margin:0;padding-left:18px}
+.exec-cols li{margin:3px 0}
+.ms{width:100%;border-collapse:collapse;font-size:13px;margin-top:16px}
+.ms th,.ms td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ms th{color:var(--mute);font-weight:600}
+/* Board columns */
+.board{display:grid;grid-template-columns:repeat(5,minmax(210px,1fr));gap:10px;overflow-x:auto}
+.col{background:var(--col);padding:8px}
+.col h3{font-size:14px;font-weight:600;margin:4px 4px 10px;display:flex;justify-content:space-between}
+.col h3 span{color:var(--mute);font-weight:400}
+/* Cards: white, coloured left edge by type */
+.card{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel);border:none;border-left:4px solid var(--grey);box-shadow:0 1px 2px rgba(0,0,0,.14);padding:8px 10px;margin-bottom:8px;cursor:pointer}
+.card.story{border-left-color:var(--story)}
+.card.task{border-left-color:var(--task)}
+.card:hover{box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.card .t{font-size:14px;margin:2px 0 6px}
+.card .t b{font-weight:600;margin-right:4px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;color:var(--mute)}
+.state{display:inline-flex;align-items:center;gap:5px}
+.state i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.tag{background:#f3f2f1;border-radius:2px;padding:0 6px}
+.right{margin-left:auto}
+/* Lower panels */
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:28px}
+.panel{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.14);padding:16px}
+.panel ul{margin:0;padding-left:18px}
+.panel li{margin:4px 0}
+/* Card details popup */
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;align-items:flex-start;justify-content:center;padding:10vh 16px}
+.dlg.on{display:flex}
+.box{background:var(--panel);max-width:520px;width:100%;padding:20px;border-top:4px solid var(--blue);box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.box ul{padding-left:18px}
+.box button{font:inherit;border:none;background:var(--blue);color:#fff;border-radius:2px;padding:6px 16px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>InvoiceFlow project board</h1>
+  <p class="mute">Invoice approval MVP for AP teams at Indian SMEs. Last updated 2 Dec 2026. <a href="https://github.com/AditiSonawane96/invoiceflow">Code on GitHub</a></p>
+
+  <ul class="phases" id="phases"></ul>
+
+  <section class="exec">
+    <div class="exec-head"><h2>Executive summary</h2><span class="rag">On track</span><span class="mute">Week of 30 Nov 2026</span></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="exec-cols">
+      <div><h3>Done this week</h3><ul>
+        <li>Build steps 1 to 6 done: upload, AI extraction, rule checks, review and approvals all work end to end</li>
+        <li>Code on GitHub, README written</li>
+      </ul></div>
+      <div><h3>Next</h3><ul>
+        <li>Step 7: TDS and MSME payment deadlines</li>
+        <li>Step 8: Finance dashboard</li>
+        <li>Then testing against all 12 sample invoices</li>
+      </ul></div>
+      <div><h3>Risks and asks</h3><ul>
+        <li>TDS rates need a CA to confirm before the demo (IF-29)</li>
+        <li>No blockers</li>
+      </ul></div>
+    </div>
+    <table class="ms"><thead><tr><th>Milestone</th><th>Status</th><th>Date</th></tr></thead><tbody>
+      <tr><td>Planning, requirements, design</td><td>Done</td><td>2 Dec 2026</td></tr>
+      <tr><td>Core build (steps 1 to 6)</td><td>Done</td><td>2 Dec 2026</td></tr>
+      <tr><td>Full build (steps 7 and 8)</td><td>In progress</td><td>Target to be set</td></tr>
+      <tr><td>Testing</td><td>Not started</td><td>Target to be set</td></tr>
+      <tr><td>Deploy and case study</td><td>Not started</td><td>Target to be set</td></tr>
+    </tbody></table>
+  </section>
+
+  <div class="board" id="board"></div>
+
+  <div class="panels">
+    <section class="panel">
+      <h2>Progress log</h2>
+      <ul>
+        <li><b>2 Dec 2026</b> Build steps 1 to 6 done: setup, database, upload and extraction, rule checks, review, approvals. README drafted. Next: step 7, TDS and MSME.</li>
+        <li><b>2 Dec 2026</b> Planning, requirements and design done.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Risks</h2>
+      <ul>
+        <li>Extraction errors. Strict JSON prompt, rule checks and human review.</li>
+        <li>Scope creep. Anything outside scope goes to V2.</li>
+        <li>TDS rates unconfirmed. Confirm with a CA before the demo (IF-29).</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Key decisions</h2>
+      <ul>
+        <li>Custom Streamlit app instead of n8n</li>
+        <li>Approvals, reminders and escalation simulated, no real emails</li>
+        <li>TDS on fee only, GST checks, MSME 45 day countdown</li>
+        <li>Sample data only, no real vendor data</li>
+        <li>V2: payments, ERP, real emails, GST portal, logins</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<div class="dlg" id="dlg"><div class="box" id="box"></div></div>
+
+<script>
+// Project phases: 'done', 'now' or ''
+const PHASES = [
+  ['Planning','done'], ['Requirements','done'], ['Design','done'],
+  ['Development','now'], ['Testing',''], ['Deployment',''], ['Case study','']
+];
+
+const COLUMNS = ['Backlog', 'To do', 'In progress', 'In review', 'Done'];
+
+// Epics: name and a soft colour for the dot
+const EPICS = {
+  plan:   ['Planning',    '#b8b2c9'],
+  req:    ['Requirements','#a9b8cc'],
+  design: ['Design',      '#a7c4bc'],
+  dev:    ['Development', '#d4c39a'],
+  test:   ['Testing',     '#d1a99c'],
+  deploy: ['Deployment',  '#cdb49a'],
+  case:   ['Case study',  '#c4abc4']
+};
+const PRIORITY = {1:'Highest', 2:'High', 3:'Medium'};
+
+// Each item: id, title, status, type, priority, epic, notes, subtasks, how many subtasks are done
+const ITEMS = [
+  ['IF-1','Project summary, goal and scope','Done','Story',2,'plan','Goal, target user, top 3 problems, in and out of scope.',['Goal and target user','Top 3 problems','In scope and V2 list'],3],
+  ['IF-2','Key decisions and tech stack','Done','Task',3,'plan','Python, Streamlit, Claude API, SQLite.',['Tech stack chosen','Compliance approach set'],2],
+  ['IF-3','Functional requirements FR1 to FR11','Done','Story',2,'req','Must: FR1 to FR7, FR11. Should: FR8 to FR10.',['Must requirements','Should requirements'],2],
+  ['IF-4','Success metrics','Done','Task',3,'req','Extraction above 95%, all violations flagged, PO auto-link, upload to decision under 2 min.',['Four metrics written'],1],
+  ['IF-5','Screen design','Done','Story',2,'design','Upload, Review, Approvals, Dashboard.',['Upload','Review','Approvals','Dashboard'],4],
+  ['IF-6','Data model: 5 SQLite tables','Done','Story',2,'design','vendors, purchase_orders, invoices, approvals, audit_log.',['Table list','Columns'],2],
+  ['IF-7','Statuses and approval routing','Done','Story',2,'design','Under ₹50K Manager; ₹50K to ₹2L adds Finance lead; above ₹2L adds Director.',['Status flow','Amount thresholds'],2],
+  ['IF-9','Install Python 3','Done','Task',1,'dev','',['Install Python 3','Run python3 --version'],2],
+  ['IF-10','Get Anthropic API key','Done','Task',1,'dev','',['Create account','Create API key','Add billing credit'],3],
+  ['IF-11','Sample data','Done','Story',2,'dev','12 invoice PDFs (01 to 06 clean, 07 to 12 one problem each) plus an answer key.',['Invoice PDFs','Vendor list','PO list','Edge cases'],4],
+  ['IF-12','Project setup','Done','Story',2,'dev','Build step 1.',['Project folder and GitHub repo','Install packages','Store API key safely'],3],
+  ['IF-13','Database','Done','Story',2,'dev','Build step 2.',['Create 5 tables','Load vendors and POs','Seed sample invoices'],3],
+  ['IF-14','Upload and AI extraction','Done','Story',2,'dev','Build step 3.',['PDF upload','Strict JSON extraction prompt','Save extracted fields'],3],
+  ['IF-15','Rule checks and PO matching','Done','Story',2,'dev','Build step 4.',['GST and field checks','Duplicate detection','Match invoice to PO'],3],
+  ['IF-16','Review page','Done','Story',2,'dev','Build step 5.',['Show extracted fields and flags','Edit and confirm'],2],
+  ['IF-17','Approvals page','Done','Story',2,'dev','Build step 6.',['Route by amount','Approver view','Approve or reject with audit log'],3],
+  ['IF-21','24h and 48h reminder flags','Done','Story',3,'dev','Built in step 6. Simulated, no real emails.',['Reminder flag at 24h','Escalation flag at 48h'],2],
+  ['IF-19','TDS suggestion','To do','Story',3,'dev','Build step 7. TDS on fee only.',['TDS rate lookup','Show suggested deduction'],0],
+  ['IF-20','MSME 45 day countdown','To do','Story',3,'dev','Build step 7.',['Flag MSME vendors','Days left'],0],
+  ['IF-26','README and clean repo','In progress','Task',3,'deploy','Screenshots come after the dashboard.',['Requirements file','README with screenshots'],1],
+  ['IF-18','Dashboard','Backlog','Story',2,'dev','Build step 8.',['Counts by status','Invoice list with filters'],0],
+  ['IF-29','Confirm TDS rates with a CA','Backlog','Task',3,'dev','',['Share assumptions','Update rates'],0],
+  ['IF-22','Test extraction accuracy above 95%','Backlog','Story',2,'test','',['Field level check on all samples','Fix prompt misses'],0],
+  ['IF-23','Test all violations and duplicates flagged','Backlog','Story',2,'test','',['Run edge case invoices','Record results'],0],
+  ['IF-24','Test PO auto-linking','Backlog','Story',3,'test','',['Valid PO invoices linked'],0],
+  ['IF-25','Time the demo: under 2 min','Backlog','Task',3,'test','',['Timed run-through'],0],
+  ['IF-27','Deploy to Streamlit Community Cloud','Backlog','Story',2,'deploy','',['Add secrets','Deploy and share link'],0],
+  ['IF-28','Write portfolio case study','Backlog','Story',2,'case','',['Problem and decisions','Results vs metrics','Lessons learned'],0]
+];
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $ = id => document.getElementById(id);
+
+// Draw the phase list
+$('phases').innerHTML = PHASES.map(([name, state]) =>
+  `<li class="${state}">${state === 'done' ? '✓ ' : ''}${esc(name)}</li>`).join('');
+
+// State dot colours, like Azure Boards: grey = not started, blue = active, green = done
+const STATE_COLOUR = {'Backlog':'#b2b2b2','To do':'#b2b2b2','In progress':'#0078d4','In review':'#0078d4','Done':'#339933'};
+
+// One card: ID and title, then state, epic, priority and subtasks
+function card([id, title, status, type, pri, epic, notes, subs, done]) {
+  return `<button class="card ${type.toLowerCase()}" data-id="${id}">
+    <div class="t"><b>${id}</b>${esc(title)}</div>
+    <div class="row"><span class="state"><i style="background:${STATE_COLOUR[status]}"></i>${status}</span><span class="tag">${EPICS[epic][0]}</span></div>
+    <div class="row" style="margin-top:4px"><span>${type === 'Story' ? 'User Story' : 'Task'}</span><span>Priority ${pri}</span>${subs.length ? `<span class="right">☑ ${done}/${subs.length}</span>` : ''}</div>
+  </button>`;
+}
+
+// Executive summary numbers, worked out from the items above
+(() => {
+  const done = ITEMS.filter(i => i[2] === 'Done').length;
+  const pct = Math.round(done / ITEMS.length * 100);
+  const kpi = (big, small, bar) => `<div class="kpi"><b>${big}</b><span>${small}</span>${bar !== undefined ? `<div class="pbar"><i style="width:${bar}%"></i></div>` : ''}</div>`;
+  $('kpis').innerHTML =
+    kpi(pct + '%', `Overall progress (${done} of ${ITEMS.length} items)`, pct) +
+    kpi('6 of 8', 'Build steps done', 75) +
+    kpi('3 of 7', 'Phases done') +
+    kpi(ITEMS.filter(i => i[2] === 'In progress').length, 'In progress') +
+    kpi('0', 'Blockers');
+})();
+
+// Draw the board columns, highest priority first
+$('board').innerHTML = COLUMNS.map(col => {
+  const cards = ITEMS.filter(i => i[2] === col).sort((a, b) => a[4] - b[4]);
+  return `<div class="col"><h3>${col}<span>${cards.length}</span></h3>${cards.map(card).join('')}</div>`;
+}).join('');
+
+// Clicking a card shows its notes and subtasks
+$('board').addEventListener('click', e => {
+  const btn = e.target.closest('.card');
+  if (!btn) return;
+  const [id, title, status, type, pri, epic, notes, subs, done] = ITEMS.find(i => i[0] === btn.dataset.id);
+  $('box').innerHTML = `<p class="mute">${type} · ${id} · ${EPICS[epic][0]} · ${PRIORITY[pri]} · ${status}</p>
+    <h2 style="margin-top:4px">${esc(title)}</h2>` +
+    (notes ? `<p>${esc(notes)}</p>` : '') +
+    (subs.length ? `<ul>${subs.map((s, n) => `<li>${n < done ? '✓ ' : ''}${esc(s)}</li>`).join('')}</ul>` : '') +
+    `<p style="text-align:right;margin-top:12px"><button id="cls">Close</button></p>`;
+  $('dlg').classList.add('on');
+});
+$('dlg').addEventListener('click', e => { if (e.target.id === 'dlg' || e.target.id === 'cls') $('dlg').classList.remove('on'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('dlg').classList.remove('on'); });
+</script>
+</body>
+</html>
