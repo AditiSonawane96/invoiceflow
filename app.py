@@ -470,7 +470,7 @@ def review_page():
         REVIEWABLE_STATUSES,
     )
     if not queue:
-        empty_state("🎉", "Queue is empty", "Every invoice has been sent for approval or rejected.",
+        empty_state(":material/inbox:", "Nothing to review", "No invoices are waiting in your queue.",
                     "Upload", "Upload an invoice")
         return
 
@@ -725,7 +725,7 @@ def approvals_page():
     show_flash()
 
     if not waiting:
-        empty_state("🎉", "You're all caught up", "Nothing is waiting for your approval right now.")
+        empty_state(":material/inbox:", "Nothing to approve", "No invoices are waiting for you right now.")
         return
     for item in waiting:
         approval_card(role, item)
@@ -902,7 +902,7 @@ def dashboard_page():
            ORDER BY i.invoice_id"""
     )
     if not invoices:
-        empty_state("📭", "No invoices yet", "The AP executive adds invoices on the Upload page.")
+        empty_state(":material/inbox:", "No invoices yet", "The AP executive adds invoices on the Upload page.")
         return
 
     for inv in invoices:
