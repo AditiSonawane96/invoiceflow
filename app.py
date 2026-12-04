@@ -28,7 +28,8 @@ st.set_page_config(page_title="InvoiceFlow", page_icon=str(ASSETS / "icon.svg"),
 # A little extra styling on top of the theme in .streamlit/config.toml
 st.html("""
 <style>
-  .block-container {max-width: 1400px; padding: 1.2rem 2.5rem 1.5rem 2.5rem;}
+  /* 3.2rem on top leaves room for Streamlit Cloud's top bar (Share, GitHub icons) */
+  .block-container {max-width: 1400px; padding: 3.2rem 2.5rem 1.5rem 2.5rem;}
   [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] {gap: .6rem;}
   [data-testid="stSidebarHeader"] {padding-bottom: .25rem; margin-bottom: 0;}
   [data-testid="stSidebarUserContent"] {padding-top: .5rem;}
