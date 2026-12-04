@@ -4,6 +4,8 @@ An invoice approval tool for the accounts payable team at a small Indian company
 
 I'm a Technical Program Manager learning to code, and this is a portfolio project. I planned it the way I would at work (problem, requirements, design, then a phased build) and I'm building it step by step with Claude Code.
 
+**Try it live:** https://invoiceflow-mvp.streamlit.app (demo mode: pick a sample invoice, then sign in as each role to follow it through approval)
+
 Project board: https://aditisonawane96.github.io/invoiceflow/tracker/
 
 ## Why
@@ -28,7 +30,7 @@ Every action is saved in an audit log.
 | Planning, requirements, design | Done |
 | Build (8 steps) | All 8 steps done |
 | Testing | Done: 12 of 12 invoices match, extraction 100% on 22 invoices |
-| Deploy and case study | Not started |
+| Deploy and case study | Deployed (demo mode); case study not started |
 
 Build steps:
 

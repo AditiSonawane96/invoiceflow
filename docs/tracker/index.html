@@ -93,9 +93,9 @@ a{color:var(--blue)}
         <li>Step 8 done: Finance dashboard. All 8 build steps complete</li>
         <li>Testing done: 12 of 12 invoices match the answer key; AI extraction 100% on 22 invoices (incl. 10 harder ones), run twice</li>
         <li>UX redesign: role sign-in, work queue with one-click fixes, approval cards, consistent style</li>
+        <li>Live at invoiceflow-mvp.streamlit.app in demo mode (no Claude calls, no cost)</li>
       </ul></div>
       <div><h3>Next</h3><ul>
-        <li>Deploy to Streamlit Community Cloud</li>
         <li>README screenshots and demo script</li>
         <li>Portfolio case study</li>
       </ul></div>
@@ -109,7 +109,8 @@ a{color:var(--blue)}
       <tr><td>Core build (steps 1 to 6)</td><td>Done</td><td>2 Dec 2026</td></tr>
       <tr><td>Full build (steps 7 and 8)</td><td>Done</td><td>3 Dec 2026</td></tr>
       <tr><td>Testing</td><td>Done</td><td>4 Dec 2026</td></tr>
-      <tr><td>Deploy and case study</td><td>Not started</td><td>Target to be set</td></tr>
+      <tr><td>Deploy</td><td>Done</td><td>4 Dec 2026</td></tr>
+      <tr><td>Case study</td><td>Not started</td><td>Target to be set</td></tr>
     </tbody></table>
   </section>
 
@@ -119,6 +120,7 @@ a{color:var(--blue)}
     <section class="panel">
       <h2>Progress log</h2>
       <ul>
+        <li><b>4 Dec 2026</b> Deployed: invoiceflow-mvp.streamlit.app, in demo mode so visitors never use the owner's Claude account.</li>
         <li><b>4 Dec 2026</b> Testing and eval done: answer key 12 of 12, extraction 100% on 22 invoices. Design overhaul: role sign-in, Review work queue with one-click fixes, approval cards, Dashboard "stuck in approval". Next: deploy.</li>
         <li><b>3 Dec 2026</b> Step 8 done: Finance dashboard.</li>
         <li><b>3 Dec 2026</b> Step 7 done: TDS and MSME. All 12 sample invoices match the expected TDS. Next: step 8, dashboard.</li>
@@ -198,7 +200,7 @@ const ITEMS = [
   ['IF-23','Test all violations and duplicates flagged','Done','Story',2,'test','tests/test_against_expected.py: 12 of 12.',['Run edge case invoices','Record results'],2],
   ['IF-24','Test PO auto-linking','Done','Story',3,'test','Covered by the answer-key test and rule tests.',['Valid PO invoices linked'],1],
   ['IF-25','Time the demo: under 2 min','Backlog','Task',3,'test','',['Timed run-through'],0],
-  ['IF-27','Deploy to Streamlit Community Cloud','Backlog','Story',2,'deploy','',['Add secrets','Deploy and share link'],0],
+  ['IF-27','Deploy to Streamlit Community Cloud','Done','Story',2,'deploy','Live at invoiceflow-mvp.streamlit.app. Demo mode: no API key on the server.',['Demo mode instead of secrets','Deploy and share link'],2],
   ['IF-28','Write portfolio case study','Backlog','Story',2,'case','',['Problem and decisions','Results vs metrics','Lessons learned'],0]
 ];
 
