@@ -51,8 +51,9 @@ class DemoMode(unittest.TestCase):
         at = AppTest.from_file(APP, default_timeout=30)
         at.run()
         at.button(key="signin_AP executive").click().run()
-        self.assertTrue(any("Demo mode" in i.value for i in at.info))
-        [b for b in at.button if b.label == "Add this sample"][0].click().run()
+        self.assertTrue(any("22 sample invoices" in i.value for i in at.info))
+        self.assertEqual(len(at.get("file_uploader")), 0)   # no upload box in the demo
+        [b for b in at.button if b.label == "Add this invoice"][0].click().run()
         self.assertFalse(at.exception)
         saved = db.fetch_all("SELECT invoice_number FROM invoices")
         self.assertEqual([r["invoice_number"] for r in saved], ["PC/2026/045"])   # sample 01

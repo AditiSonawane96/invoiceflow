@@ -68,7 +68,7 @@ class Screens(unittest.TestCase):
 
     def test_ap_executive_pages(self):
         at = self.sign_in("AP executive")
-        self.assertIn("### Recent uploads", [m.value for m in at.markdown])
+        self.assertIn("### Recent invoices", [m.value for m in at.markdown])
 
     def test_manager_sees_six_invoices_to_approve(self):
         at = self.sign_in("Manager")

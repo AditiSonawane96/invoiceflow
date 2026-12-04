@@ -274,34 +274,35 @@ def reject_dialog(title, on_reject):
 # The AP executive uploads a PDF, Claude reads it, the checks run, and the
 # invoice is saved. One clear result card tells them what to do next.
 def upload_page():
-    page_header("Upload invoice", "Add a vendor invoice PDF. Claude reads it and the system checks it for problems.")
-    show_flash()
     live = demo.live_ai_available()
 
-    # Demo mode (public app, no API key): explain it, and offer the samples in one click
+    # Demo version (public app, no API key): no upload box, just pick one of the sample invoices
     if not live:
-        st.info("**Demo mode.** This public demo does not call Claude. It uses Claude's saved readings of "
-                "22 sample invoices, so pick one below (or upload one of the sample PDFs from the GitHub repo). "
-                "Everything after reading (checks, approvals, TDS, dashboard) works fully. "
-                "Please don't upload real invoices.", icon=":material/science:")
+        page_header("Add an invoice", "Pick a sample vendor invoice. The system reads it and checks it for problems.")
+        show_flash()
+        st.info("This demo uses 22 sample invoices. Pick one below to try it.", icon=":material/info:")
         samples = demo.sample_files()
         with st.container(horizontal=True, vertical_alignment="bottom"):
-            picked = st.selectbox("Try a sample invoice", samples, format_func=lambda p: p.stem.replace("_", " "),
+            picked = st.selectbox("Sample invoice", samples, format_func=lambda p: p.stem.replace("_", " "),
                                   width="stretch")
-            if st.button("Add this sample", type="primary", icon=":material/add:"):
+            if st.button("Add this invoice", type="primary", icon=":material/add:"):
                 st.session_state.last_upload = process_upload(picked.name, picked.read_bytes())
                 st.rerun()
-        st.caption("Or upload a sample PDF:")
+        if st.session_state.last_upload is not None:
+            show_upload_result(st.session_state.last_upload)
+        show_recent_uploads()
+        return
 
+    page_header("Upload invoice", "Add a vendor invoice PDF. Claude reads it and the system checks it for problems.")
+    show_flash()
     uploaded = st.file_uploader(
         "Invoice PDF", type=["pdf"], key=f"uploader_{st.session_state.uploader_key}",
         label_visibility="collapsed",
     )
 
     # Only call Claude when the button is clicked (each live call costs a little money)
-    if uploaded is not None and st.button("Read and check invoice", type="primary" if live else "secondary",
-                                          icon=":material/auto_awesome:"):
-        with st.spinner("Claude is reading the invoice..." if live else "Reading the invoice..."):
+    if uploaded is not None and st.button("Read and check invoice", type="primary", icon=":material/auto_awesome:"):
+        with st.spinner("Claude is reading the invoice..."):
             st.session_state.last_upload = process_upload(uploaded.name, uploaded.getvalue())
         # Empty the upload box by giving it a new key, then redraw the page
         st.session_state.uploader_key += 1
@@ -310,16 +311,19 @@ def upload_page():
     # Show the result of the most recent upload (it stays until the next one)
     if st.session_state.last_upload is not None:
         show_upload_result(st.session_state.last_upload)
+    show_recent_uploads()
 
-    # The latest invoices and where they are now
+
+# The latest invoices and where they are now
+def show_recent_uploads():
     recent = db.fetch_all(
         """SELECT i.invoice_id, i.invoice_number, i.total, i.status, i.uploaded_at, v.name AS vendor
            FROM invoices i LEFT JOIN vendors v ON v.vendor_id = i.vendor_id
            ORDER BY i.invoice_id DESC LIMIT 8"""
     )
-    st.markdown("### Recent uploads")
+    st.markdown("### Recent invoices")
     if not recent:
-        st.caption("Nothing uploaded yet. Your first invoice will appear here.")
+        st.caption("No invoices yet. Your first one will appear here.")
     else:
         with st.container(border=True, gap=None):
             for inv in recent:
@@ -1120,7 +1124,7 @@ with st.sidebar:
         st.markdown(f"{ROLE_INFO[role][0]} **{role}**  \n:gray[{sidebar_summary(role)}]")
         st.button("Sign out", on_click=sign_out, icon=":material/logout:", width="stretch")
     if not demo.live_ai_available():
-        st.caption(":material/science: Demo mode: uses saved AI readings, no live Claude calls.")
+        st.caption(":material/info: Demo version")
     demo_tools()
 
 current.run()
