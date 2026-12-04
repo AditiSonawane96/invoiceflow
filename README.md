@@ -59,6 +59,8 @@ echo "ANTHROPIC_API_KEY=your-key-here" > .env
 streamlit run app.py
 ```
 
+**Demo mode:** without an API key the app runs in demo mode. It never calls Claude and uses Claude's saved readings of the 22 sample invoices instead, so the public version costs nothing to run. With a key in `.env`, Claude reads every upload live.
+
 Try the invoices in `sample_data/invoices/`. All the data is made up. Invoices 01 to 06 are clean and 07 to 12 each have one problem.
 
 Tax rates here are for the demo only and haven't been checked by a CA.
@@ -66,10 +68,10 @@ Tax rates here are for the demo only and haven't been checked by a CA.
 ## Tests
 
 ```bash
-python -m unittest tests.test_rules tests.test_app -v    # rules and screens, free
+python -m unittest tests.test_rules tests.test_app tests.test_demo -v    # rules, screens, demo mode; free
 python -m tests.test_against_expected                    # 12 sample invoices vs the answer key, free
 python -m tests.eval_extraction                          # AI extraction eval on saved answers, free
 python -m tests.eval_extraction --live                   # same, asking Claude again (costs a few cents)
 ```
 
-Latest results: 25 of 25 rule and screen tests pass, 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.
+Latest results: 29 of 29 rule, screen and demo-mode tests pass, 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.

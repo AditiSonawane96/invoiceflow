@@ -157,3 +157,16 @@ Based on a senior-design review: organise each screen around the person's work, 
 
 **Tests**
 - 25 of 25 rule and screen tests pass (new test: approving from the card). Answer key 12 of 12, eval 100% (saved answers).
+
+## Demo mode: no Claude calls on the public app (4 Dec 2026)
+
+**Why:** the public app must never use the owner's Claude account.
+
+**How it works (`src/demo.py`)**
+- If there is no API key on the server (the public Streamlit Cloud app), the app is in demo mode and never calls Claude. **Do not add ANTHROPIC_API_KEY to the Streamlit Cloud secrets.**
+- Demo mode uses Claude's saved readings of the 22 sample invoices (`sample_data/claude_answers.json`). A sample is recognised by its exact file contents, so renamed copies still work. Any other PDF is refused and nothing is saved.
+- Upload page in demo mode: a clear "Demo mode" note, a "Try a sample invoice" picker with one-click "Add this sample", and "please don't upload real invoices". The sidebar also says demo mode is on.
+- Locally, with the `.env` key, live Claude reading works as before. `INVOICEFLOW_DEMO=1` forces demo mode for testing.
+- The Claude client is now created only when a live reading is needed, so the app starts fine without a key.
+
+**Tests:** `tests/test_demo.py` (4 tests) replaces the Claude call with one that fails the test if it is ever used, then adds a sample through the app: it works and Claude is never called. All 22 samples have saved answers; other PDFs are refused. Full suite: 29 of 29 pass. Also checked in Chrome.

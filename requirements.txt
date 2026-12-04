@@ -1,6 +1,9 @@
+# Exact versions, so every install (your laptop, Streamlit Cloud) gets the same
+# packages that passed the tests. Change a version only on purpose, then re-run the tests.
+
 # Web app framework for the UI screens ([pdf] adds the PDF viewer on the Review page)
-streamlit[pdf]
-# Official SDK to call Claude for invoice extraction
-anthropic
+streamlit[pdf]==1.68.0
+# Official SDK to call Claude for invoice extraction (not used in demo mode)
+anthropic==2.16.0
 # Loads the API key from the .env file into the environment
-python-dotenv
+python-dotenv==1.2.4

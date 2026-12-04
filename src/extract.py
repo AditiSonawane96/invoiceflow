@@ -55,7 +55,16 @@ Rules:
 
 
 # Create one Claude client for the whole app. It picks up the API key from the environment.
-client = anthropic.Anthropic()
+# The Claude client is created the first time it is needed (not at start-up),
+# so the app still runs on a server with no API key (demo mode, see src/demo.py).
+_client = None
+
+
+def get_client():
+    global _client
+    if _client is None:
+        _client = anthropic.Anthropic()
+    return _client
 
 
 # Claude sometimes wraps JSON in ```json ... ``` code fences.
@@ -81,7 +90,7 @@ def extract_invoice(pdf_path):
     # The fallbacks setting means: if this model declines the request for safety
     # reasons, the API automatically retries on a suitable fallback model.
     try:
-        response = client.beta.messages.create(
+        response = get_client().beta.messages.create(
             model=MODEL,
             max_tokens=4000,
             betas=["server-side-fallback-2026-07-01"],

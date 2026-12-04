@@ -19,7 +19,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from src import checks, db, routing, tax
+from src import checks, db, demo, routing, tax
 from src.extract import FIELDS, extract_invoice
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -275,16 +275,33 @@ def reject_dialog(title, on_reject):
 def upload_page():
     page_header("Upload invoice", "Add a vendor invoice PDF. Claude reads it and the system checks it for problems.")
     show_flash()
+    live = demo.live_ai_available()
+
+    # Demo mode (public app, no API key): explain it, and offer the samples in one click
+    if not live:
+        st.info("**Demo mode.** This public demo does not call Claude. It uses Claude's saved readings of "
+                "22 sample invoices, so pick one below (or upload one of the sample PDFs from the GitHub repo). "
+                "Everything after reading (checks, approvals, TDS, dashboard) works fully. "
+                "Please don't upload real invoices.", icon=":material/science:")
+        samples = demo.sample_files()
+        with st.container(horizontal=True, vertical_alignment="bottom"):
+            picked = st.selectbox("Try a sample invoice", samples, format_func=lambda p: p.stem.replace("_", " "),
+                                  width="stretch")
+            if st.button("Add this sample", type="primary", icon=":material/add:"):
+                st.session_state.last_upload = process_upload(picked.name, picked.read_bytes())
+                st.rerun()
+        st.caption("Or upload a sample PDF:")
 
     uploaded = st.file_uploader(
         "Invoice PDF", type=["pdf"], key=f"uploader_{st.session_state.uploader_key}",
         label_visibility="collapsed",
     )
 
-    # Only call Claude when the button is clicked (each call costs a little money)
-    if uploaded is not None and st.button("Read and check invoice", type="primary", icon=":material/auto_awesome:"):
-        with st.spinner("Claude is reading the invoice..."):
-            st.session_state.last_upload = process_upload(uploaded)
+    # Only call Claude when the button is clicked (each live call costs a little money)
+    if uploaded is not None and st.button("Read and check invoice", type="primary" if live else "secondary",
+                                          icon=":material/auto_awesome:"):
+        with st.spinner("Claude is reading the invoice..." if live else "Reading the invoice..."):
+            st.session_state.last_upload = process_upload(uploaded.name, uploaded.getvalue())
         # Empty the upload box by giving it a new key, then redraw the page
         st.session_state.uploader_key += 1
         st.rerun()
@@ -320,16 +337,29 @@ def go_to_review(invoice_id):
     st.switch_page(NAV_PAGES["Review"])
 
 
-# Save the PDF, extract the fields, run the checks and save the invoice.
+# Save the PDF, read the fields, run the checks and save the invoice.
+#   file_name, pdf_bytes: the uploaded (or sample) PDF
 # Returns a dict describing what happened, for show_upload_result() to display.
-def process_upload(uploaded):
+def process_upload(file_name, pdf_bytes):
+    # Demo mode: never call Claude. Use the saved answer if this is a sample PDF,
+    # otherwise refuse politely (and save nothing).
+    if not demo.live_ai_available():
+        saved = demo.saved_answer_for(pdf_bytes)
+        if saved is None:
+            return {"file": file_name, "demo_refused": True}
+        result = {"ok": True, "data": saved, "raw": None, "error": None}
+    else:
+        result = None
+
     # Save the file with a timestamp in front, so two files with the same
     # name never overwrite each other
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    pdf_path = UPLOAD_DIR / f"{stamp}_{uploaded.name}"
-    pdf_path.write_bytes(uploaded.getvalue())
+    pdf_path = UPLOAD_DIR / f"{stamp}_{file_name}"
+    pdf_path.write_bytes(pdf_bytes)
 
-    result = extract_invoice(pdf_path)
+    # Live mode: Claude reads the PDF
+    if result is None:
+        result = extract_invoice(pdf_path)
 
     # If extraction failed, save the invoice with empty fields. The checks will
     # then fail and mark it "Needs review", so a person can type the fields in.
@@ -341,13 +371,19 @@ def process_upload(uploaded):
     apply_tds(invoice_id, data, check_result)   # suggested TDS and net payable
 
     return {
-        "file": uploaded.name, "ok": result["ok"], "error": result["error"], "raw": result["raw"],
+        "file": file_name, "ok": result["ok"], "error": result["error"], "raw": result["raw"],
         "invoice_id": invoice_id, "status": status, "data": data, "check_result": check_result,
     }
 
 
 # Draw the outcome of one upload as a single card: what happened and what to do next
 def show_upload_result(upload):
+    # Demo mode refused a PDF that is not one of the samples
+    if upload.get("demo_refused"):
+        st.warning(f"**{upload['file']}** is not one of the sample invoices. This public demo does not call "
+                   "Claude, so it can only read the samples. Pick one from **Try a sample invoice** above.",
+                   icon=":material/lock:")
+        return
     with st.container(border=True):
         if not upload["ok"]:
             st.error(f"Claude could not read **{upload['file']}**. You can type the fields in on the Review page.")
@@ -1068,6 +1104,8 @@ with st.sidebar:
     with st.container(border=True):
         st.markdown(f"{ROLE_INFO[role][0]} **{role}**  \n:gray[{sidebar_summary(role)}]")
         st.button("Sign out", on_click=sign_out, icon=":material/logout:", width="stretch")
+    if not demo.live_ai_available():
+        st.caption(":material/science: Demo mode: uses saved AI readings, no live Claude calls.")
     demo_tools()
 
 current.run()
