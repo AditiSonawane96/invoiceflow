@@ -1,0 +1,20 @@
+# Look and feel of the app (colours, font, corner roundness).
+# Streamlit reads this file automatically when the app starts.
+
+[theme]
+base = "light"
+primaryColor = "#4F46E5"              # indigo: buttons, links, selected menu item
+backgroundColor = "#F6F7FB"           # soft grey page background
+secondaryBackgroundColor = "#EEF0F7"  # input boxes, expanders
+textColor = "#1E2235"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+baseRadius = "10px"
+borderColor = "#E2E5EE"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F4F9"
+
+[client]
+toolbarMode = "minimal"   # hide the developer menu (Deploy button etc.) in the top right

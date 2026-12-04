@@ -1,0 +1,11 @@
+file,challenge,vendor_id,pan,gstin,invoice_number,invoice_date,po_number,fee,cgst,sgst,igst,total_on_invoice
+E01_pixelcraft_tilted_scan.pdf,"tilted, noisy scan",V001,AABCP1234K,27AABCP1234K1Z5,PC/2026/061,2026-11-20,PO-2026-101,30000,2700,2700,0,35400
+E02_rahulmehta_date_in_words.pdf,date written in words,V005,CQRPM1357P,27CQRPM1357P1Z9,RMC-2026-11,2026-11-05,PO-2026-105,18000,1620,1620,0,21240
+E03_cloudnest_two_pages.pdf,"two pages, totals on page 2",V003,AAJFC5678M,29AAJFC5678M1Z2,CN-INV-791,2026-11-18,PO-2026-103,60000,0,0,10800,70800
+E04_eventworks_ids_in_footer.pdf,PAN and GSTIN only in small footer,V006,AACCE9753Q,07AACCE9753Q1Z4,EW/26/318,2026-11-21,PO-2026-106,45000,0,0,8100,53100
+E05_brightprint_po_in_description.pdf,PO number only inside item text,V004,AAGFB2468N,27AAGFB2468N1ZX,BP/131,2026-11-24,PO-2026-104,4000,360,360,0,4720
+E06_priya_ddmmyyyy_words.pdf,"DD/MM/YYYY date, total in words, no GST",V002,BXKPS4321L,,PS-014,2026-11-25,PO-2026-102,12500,0,0,0,12500
+E07_pixelcraft_no_pan_line.pdf,PAN not printed (only GSTIN),V001,,27AABCP1234K1Z5,PC/2026/064,2026-11-26,PO-2026-107,20000,1800,1800,0,23600
+E08_eventworks_faint_print.pdf,"faint, small typewriter print",V006,AACCE9753Q,07AACCE9753Q1Z4,EW/26/322,2026-11-27,PO-2026-106,9500,0,0,1710,11210
+E09_brightprint_discount.pdf,discount line: fee is after discount,V004,AAGFB2468N,27AAGFB2468N1ZX,BP/133,2026-11-28,PO-2026-104,55000,4950,4950,0,64900
+E10_rahulmehta_round_off.pdf,paise and a round-off line,V005,CQRPM1357P,27CQRPM1357P1Z9,RMC-2026-12,2026-11-30,PO-2026-105,33333,2999.97,2999.97,0,39333

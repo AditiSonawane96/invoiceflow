@@ -41,7 +41,7 @@ def _clean(value):
     return value or None
 
 
-# Format a number as Indian rupees for messages, e.g. 120000 -> "Rs 1,20,000"
+# Format a number as Indian rupees, e.g. 120000 -> "₹1,20,000"
 def rupees(value):
     whole = int(round(value))
     text = str(abs(whole))
@@ -55,7 +55,7 @@ def rupees(value):
         if head:
             groups.insert(0, head)
         text = ",".join(groups) + "," + tail
-    return ("-" if whole < 0 else "") + "Rs " + text
+    return ("-" if whole < 0 else "") + "₹" + text
 
 
 # ---------- Vendor matching ----------
@@ -113,7 +113,7 @@ def check_pan_format(data):
         return _result("PAN format", True, "No PAN on invoice (TDS at 20% will apply)")
     if PAN_PATTERN.match(pan):
         return _result("PAN format", True, f"{pan} is a valid PAN format")
-    return _result("PAN format", False, f"{pan} is not a valid PAN (expected 5 letters, 4 digits, 1 letter)")
+    return _result("PAN format", False, f"{pan} doesn't look like a real PAN. A PAN is 5 letters, 4 numbers, then 1 letter (e.g. ABCDE1234F)")
 
 
 # GSTIN: 15 characters, and characters 3 to 12 must be the PAN.
@@ -137,7 +137,7 @@ def check_gstin(data, vendor):
         return _result("GSTIN", True, "GSTIN length OK (no PAN to compare against)")
     # Python counts from 0, so "characters 3 to 12" is gstin[2:12]
     if gstin[2:12] != pan:
-        return _result("GSTIN", False, f"GSTIN {gstin} does not contain PAN {pan} (characters 3 to 12 are {gstin[2:12]})")
+        return _result("GSTIN", False, f"The GST number doesn't match the supplier's PAN. GSTIN {gstin} should contain PAN {pan}")
     return _result("GSTIN", True, "GSTIN matches PAN")
 
 
@@ -146,7 +146,7 @@ def check_gst_type(data):
     local = _amount(data.get("cgst")) + _amount(data.get("sgst"))
     interstate = _amount(data.get("igst"))
     if local > 0 and interstate > 0:
-        return _result("GST type", False, "Charges CGST + SGST and IGST together (only one type is allowed)")
+        return _result("GST type", False, "The bill charges both CGST + SGST and IGST. It should have one or the other, never both")
     if local > 0:
         return _result("GST type", True, "CGST + SGST (same state)")
     if interstate > 0:

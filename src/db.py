@@ -10,6 +10,7 @@
 
 import csv
 import json
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -17,7 +18,8 @@ from pathlib import Path
 # Work out file locations relative to this file, so the code works
 # no matter which folder you run it from.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = PROJECT_ROOT / "invoiceflow.db"
+# INVOICEFLOW_DB lets tests use a separate throwaway database instead of the real one
+DB_PATH = Path(os.environ.get("INVOICEFLOW_DB", PROJECT_ROOT / "invoiceflow.db"))
 SAMPLE_DIR = PROJECT_ROOT / "sample_data"
 
 
@@ -72,9 +74,11 @@ CREATE TABLE IF NOT EXISTS invoices (
     total           REAL,
     tds_amount      REAL,
     net_payable     REAL,
+    tds_overridden  INTEGER DEFAULT 0,  -- 1 if Finance typed their own TDS instead of the suggestion
     status          TEXT NOT NULL DEFAULT 'Uploaded',
     check_flags     TEXT,          -- JSON text listing which checks passed or failed
     extracted_data  TEXT,          -- JSON text of all fields as extracted (or as edited on Review)
+    original_data   TEXT,          -- JSON text of the fields exactly as Claude read them (never edited)
     accepted_date   TEXT,          -- set when the Manager approves (starts MSME clock)
     pdf_path        TEXT,
     uploaded_at     TEXT NOT NULL
@@ -113,6 +117,12 @@ def create_tables():
         columns = [row["name"] for row in conn.execute("PRAGMA table_info(invoices)")]
         if "extracted_data" not in columns:
             conn.execute("ALTER TABLE invoices ADD COLUMN extracted_data TEXT")
+        # original_data was added with the Review redesign
+        if "original_data" not in columns:
+            conn.execute("ALTER TABLE invoices ADD COLUMN original_data TEXT")
+        # Same for tds_overridden, added in Step 7
+        if "tds_overridden" not in columns:
+            conn.execute("ALTER TABLE invoices ADD COLUMN tds_overridden INTEGER DEFAULT 0")
 
 
 # Read vendors.csv and purchase_orders.csv and insert their rows.
@@ -204,8 +214,8 @@ def log_action(conn, invoice_id, action, actor, details=""):
 def save_invoice(data, result, status, pdf_path):
     with get_connection() as conn:
         cursor = conn.execute(
-            """INSERT INTO invoices (status, pdf_path, uploaded_at) VALUES (?, ?, ?)""",
-            (status, str(pdf_path), now_text()),
+            """INSERT INTO invoices (status, pdf_path, uploaded_at, original_data) VALUES (?, ?, ?, ?)""",
+            (status, str(pdf_path), now_text(), json.dumps(data)),
         )
         invoice_id = cursor.lastrowid
         # Fill in the fields with the same code the Review page uses for edits
@@ -259,6 +269,19 @@ def set_status(invoice_id, status, action, actor, details=""):
     with get_connection() as conn:
         conn.execute("UPDATE invoices SET status = ? WHERE invoice_id = ?", (status, invoice_id))
         log_action(conn, invoice_id, action, actor, details)
+
+
+# Save the TDS amount and net payable for an invoice.
+#   overridden: True if Finance typed their own TDS instead of using the suggestion
+#   note:       short text for the audit log (e.g. the reason for the rate)
+def save_tds(invoice_id, tds_amount, net_payable, overridden, actor, note=""):
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE invoices SET tds_amount = ?, net_payable = ?, tds_overridden = ? WHERE invoice_id = ?",
+            (tds_amount, net_payable, 1 if overridden else 0, invoice_id),
+        )
+        action = "TDS overridden" if overridden else "TDS suggested"
+        log_action(conn, invoice_id, action, actor, note)
 
 
 # Get one invoice as a dict (or None if it does not exist)

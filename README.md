@@ -26,8 +26,8 @@ Every action is saved in an audit log.
 | Phase | Status |
 |---|---|
 | Planning, requirements, design | Done |
-| Build (8 steps) | Steps 1 to 6 done |
-| Testing | Not started |
+| Build (8 steps) | All 8 steps done |
+| Testing | Done: 12 of 12 invoices match, extraction 100% on 22 invoices |
 | Deploy and case study | Not started |
 
 Build steps:
@@ -38,8 +38,8 @@ Build steps:
 4. Rule checks and PO matching (done)
 5. Review page (done)
 6. Approvals page (done)
-7. TDS and MSME (next)
-8. Dashboard
+7. TDS and MSME (done)
+8. Dashboard (done)
 
 ## Built with
 
@@ -62,3 +62,14 @@ streamlit run app.py
 Try the invoices in `sample_data/invoices/`. All the data is made up. Invoices 01 to 06 are clean and 07 to 12 each have one problem.
 
 Tax rates here are for the demo only and haven't been checked by a CA.
+
+## Tests
+
+```bash
+python -m unittest tests.test_rules tests.test_app -v    # rules and screens, free
+python -m tests.test_against_expected                    # 12 sample invoices vs the answer key, free
+python -m tests.eval_extraction                          # AI extraction eval on saved answers, free
+python -m tests.eval_extraction --live                   # same, asking Claude again (costs a few cents)
+```
+
+Latest results: 25 of 25 rule and screen tests pass, 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.

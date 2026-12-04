@@ -85,7 +85,7 @@ def steps_for(invoice_id):
 # Invoices currently waiting for this role: the step is active (assigned) and undecided
 def waiting_for(role):
     rows = db.fetch_all(
-        """SELECT a.approval_id, a.assigned_at, i.*, v.name AS vendor_name
+        """SELECT a.approval_id, a.assigned_at, a.step_order, i.*, v.name AS vendor_name
            FROM approvals a
            JOIN invoices i ON i.invoice_id = a.invoice_id
            LEFT JOIN vendors v ON v.vendor_id = i.vendor_id

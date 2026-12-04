@@ -78,7 +78,7 @@ a{color:var(--blue)}
 <body>
 <div class="wrap">
   <h1>InvoiceFlow project board</h1>
-  <p class="mute">Invoice approval MVP for AP teams at Indian SMEs. Last updated 2 Dec 2026. <a href="https://github.com/AditiSonawane96/invoiceflow">Code on GitHub</a></p>
+  <p class="mute">Invoice approval MVP for AP teams at Indian SMEs. Last updated 4 Dec 2026. <a href="https://github.com/AditiSonawane96/invoiceflow">Code on GitHub</a></p>
 
   <ul class="phases" id="phases"></ul>
 
@@ -89,11 +89,15 @@ a{color:var(--blue)}
       <div><h3>Done this week</h3><ul>
         <li>Build steps 1 to 6 done: upload, AI extraction, rule checks, review and approvals all work end to end</li>
         <li>Code on GitHub, README written</li>
+        <li>Step 7 done: TDS suggestion and MSME 45 day countdown, matching the answer key for all 12 invoices</li>
+        <li>Step 8 done: Finance dashboard. All 8 build steps complete</li>
+        <li>Testing done: 12 of 12 invoices match the answer key; AI extraction 100% on 22 invoices (incl. 10 harder ones), run twice</li>
+        <li>UX redesign: role sign-in, work queue with one-click fixes, approval cards, consistent style</li>
       </ul></div>
       <div><h3>Next</h3><ul>
-        <li>Step 7: TDS and MSME payment deadlines</li>
-        <li>Step 8: Finance dashboard</li>
-        <li>Then testing against all 12 sample invoices</li>
+        <li>Deploy to Streamlit Community Cloud</li>
+        <li>README screenshots and demo script</li>
+        <li>Portfolio case study</li>
       </ul></div>
       <div><h3>Risks and asks</h3><ul>
         <li>TDS rates need a CA to confirm before the demo (IF-29)</li>
@@ -103,8 +107,8 @@ a{color:var(--blue)}
     <table class="ms"><thead><tr><th>Milestone</th><th>Status</th><th>Date</th></tr></thead><tbody>
       <tr><td>Planning, requirements, design</td><td>Done</td><td>2 Dec 2026</td></tr>
       <tr><td>Core build (steps 1 to 6)</td><td>Done</td><td>2 Dec 2026</td></tr>
-      <tr><td>Full build (steps 7 and 8)</td><td>In progress</td><td>Target to be set</td></tr>
-      <tr><td>Testing</td><td>Not started</td><td>Target to be set</td></tr>
+      <tr><td>Full build (steps 7 and 8)</td><td>Done</td><td>3 Dec 2026</td></tr>
+      <tr><td>Testing</td><td>Done</td><td>4 Dec 2026</td></tr>
       <tr><td>Deploy and case study</td><td>Not started</td><td>Target to be set</td></tr>
     </tbody></table>
   </section>
@@ -115,6 +119,9 @@ a{color:var(--blue)}
     <section class="panel">
       <h2>Progress log</h2>
       <ul>
+        <li><b>4 Dec 2026</b> Testing and eval done: answer key 12 of 12, extraction 100% on 22 invoices. Design overhaul: role sign-in, Review work queue with one-click fixes, approval cards, Dashboard "stuck in approval". Next: deploy.</li>
+        <li><b>3 Dec 2026</b> Step 8 done: Finance dashboard.</li>
+        <li><b>3 Dec 2026</b> Step 7 done: TDS and MSME. All 12 sample invoices match the expected TDS. Next: step 8, dashboard.</li>
         <li><b>2 Dec 2026</b> Build steps 1 to 6 done: setup, database, upload and extraction, rule checks, review, approvals. README drafted. Next: step 7, TDS and MSME.</li>
         <li><b>2 Dec 2026</b> Planning, requirements and design done.</li>
       </ul>
@@ -182,14 +189,14 @@ const ITEMS = [
   ['IF-16','Review page','Done','Story',2,'dev','Build step 5.',['Show extracted fields and flags','Edit and confirm'],2],
   ['IF-17','Approvals page','Done','Story',2,'dev','Build step 6.',['Route by amount','Approver view','Approve or reject with audit log'],3],
   ['IF-21','24h and 48h reminder flags','Done','Story',3,'dev','Built in step 6. Simulated, no real emails.',['Reminder flag at 24h','Escalation flag at 48h'],2],
-  ['IF-19','TDS suggestion','To do','Story',3,'dev','Build step 7. TDS on fee only.',['TDS rate lookup','Show suggested deduction'],0],
-  ['IF-20','MSME 45 day countdown','To do','Story',3,'dev','Build step 7.',['Flag MSME vendors','Days left'],0],
+  ['IF-19','TDS suggestion','Done','Story',3,'dev','Built in step 7. TDS on fee only. Finance can override.',['TDS rate lookup','Show suggested deduction'],2],
+  ['IF-20','MSME 45 day countdown','Done','Story',3,'dev','Built in step 7, shown on the Dashboard.',['Flag MSME vendors','Days left'],2],
   ['IF-26','README and clean repo','In progress','Task',3,'deploy','Screenshots come after the dashboard.',['Requirements file','README with screenshots'],1],
-  ['IF-18','Dashboard','Backlog','Story',2,'dev','Build step 8.',['Counts by status','Invoice list with filters'],0],
+  ['IF-18','Dashboard','Done','Story',2,'dev','Built in step 8, redesigned with clickable KPIs and stuck-in-approval list.',['Counts by status','Invoice list with filters'],2],
   ['IF-29','Confirm TDS rates with a CA','Backlog','Task',3,'dev','',['Share assumptions','Update rates'],0],
-  ['IF-22','Test extraction accuracy above 95%','Backlog','Story',2,'test','',['Field level check on all samples','Fix prompt misses'],0],
-  ['IF-23','Test all violations and duplicates flagged','Backlog','Story',2,'test','',['Run edge case invoices','Record results'],0],
-  ['IF-24','Test PO auto-linking','Backlog','Story',3,'test','',['Valid PO invoices linked'],0],
+  ['IF-22','Test extraction accuracy above 95%','Done','Story',2,'test','100% on 22 invoices (12 samples + 10 harder), 2 runs each.',['Field level check on all samples','Fix prompt misses'],2],
+  ['IF-23','Test all violations and duplicates flagged','Done','Story',2,'test','tests/test_against_expected.py: 12 of 12.',['Run edge case invoices','Record results'],2],
+  ['IF-24','Test PO auto-linking','Done','Story',3,'test','Covered by the answer-key test and rule tests.',['Valid PO invoices linked'],1],
   ['IF-25','Time the demo: under 2 min','Backlog','Task',3,'test','',['Timed run-through'],0],
   ['IF-27','Deploy to Streamlit Community Cloud','Backlog','Story',2,'deploy','',['Add secrets','Deploy and share link'],0],
   ['IF-28','Write portfolio case study','Backlog','Story',2,'case','',['Problem and decisions','Results vs metrics','Lessons learned'],0]
