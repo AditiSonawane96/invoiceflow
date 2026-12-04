@@ -1014,6 +1014,9 @@ ROLE_INFO = {
 
 
 def sign_in_page():
+    # No sidebar before signing in (hides the empty panel left over after "Sign out")
+    st.html("""<style>[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"],
+               [data-testid="stExpandSidebarButton"] {display: none;}</style>""")
     st.html(f"""
       <div class="if-hero">
         <img src="data:image/svg+xml;base64,{base64.b64encode((ASSETS / "icon.svg").read_bytes()).decode()}" width="60">
@@ -1039,6 +1042,7 @@ def sign_in(role):
 
 def sign_out():
     st.session_state.role = None
+    st.session_state.just_signed_out = True   # so the address bar goes back to /sign-in
 
 
 # ---------- Menu: which pages each role sees ----------
@@ -1092,14 +1096,24 @@ if st.session_state.role is None:
     sign_in_pages = [st.Page(sign_in_page, title="Sign in", url_path="sign-in", default=True)] + [
         st.Page(lambda: sign_in_page(), title="Sign in", url_path=page.url_path) for page in NAV_PAGES.values()
     ]
-    st.navigation(sign_in_pages, position="hidden").run()
+    signed_out_nav = st.navigation(sign_in_pages, position="hidden")
+    # Straight after "Sign out", move the address from e.g. /approvals back to /sign-in
+    if st.session_state.pop("just_signed_out", False) and signed_out_nav.url_path != "sign-in":
+        st.switch_page(sign_in_pages[0])
+    signed_out_nav.run()
     st.stop()
 
 role = st.session_state.role
 st.logo(str(ASSETS / "logo.svg"), size="large", icon_image=str(ASSETS / "icon.svg"))
 
 # The menu shows only this role's pages; Streamlit draws it at the top of the sidebar
-current = st.navigation([NAV_PAGES[name] for name in ROLE_PAGES[role]])
+# A hidden /sign-in page sends you to your first page, so signing in from /sign-in
+# never shows "Page not found".
+first_page = NAV_PAGES[ROLE_PAGES[role][0]]
+current = st.navigation(
+    [NAV_PAGES[name] for name in ROLE_PAGES[role]]
+    + [st.Page(lambda: st.switch_page(first_page), title="Sign in", url_path="sign-in", visibility="hidden")]
+)
 
 with st.sidebar:
     with st.container(border=True):
