@@ -148,17 +148,31 @@ def decide(approval_id, decision, comment=""):
         return f"Invoice #{invoice_id} fully approved and Ready to pay."
 
 
-# Demo control: pretend time has passed by moving every waiting step's
-# assigned_at back by some hours, so reminder and escalation flags appear.
+# Demo control: pretend time has passed. Two clocks move back by the same amount:
+#   1. Approval steps still waiting -> their assigned_at, so Reminder / Escalated flags appear
+#   2. Accepted MSME work           -> its accepted_date, so "MSME days left" goes down
+# Returns (number of invoices waiting for approval, number of MSME clocks moved).
 def advance_time(hours=24):
+    hours = int(hours)
+    days = hours // 24
     with db.get_connection() as conn:
         waiting = conn.execute(
             "SELECT DISTINCT invoice_id FROM approvals WHERE decision IS NULL AND assigned_at IS NOT NULL"
         ).fetchall()
         conn.execute(
-            f"""UPDATE approvals SET assigned_at = datetime(assigned_at, '-{int(hours)} hours')
+            f"""UPDATE approvals SET assigned_at = datetime(assigned_at, '-{hours} hours')
                 WHERE decision IS NULL AND assigned_at IS NOT NULL"""
         )
-        for row in waiting:
-            db.log_action(conn, row["invoice_id"], f"Demo: advanced time {int(hours)}h", "Demo control")
-    return len(waiting)
+        # MSME clocks: only accepted invoices from MSME vendors that are not rejected
+        msme = conn.execute(
+            """SELECT i.invoice_id FROM invoices i JOIN vendors v ON v.vendor_id = i.vendor_id
+               WHERE v.is_msme = 1 AND i.accepted_date IS NOT NULL AND i.status != 'Rejected'"""
+        ).fetchall() if days else []
+        for row in msme:
+            conn.execute(f"UPDATE invoices SET accepted_date = date(accepted_date, '-{days} days') "
+                         "WHERE invoice_id = ?", (row["invoice_id"],))
+        # One history line per invoice that was affected
+        label = f"{days} day{'s' if days != 1 else ''}" if days else f"{hours}h"
+        for invoice_id in {r["invoice_id"] for r in waiting} | {r["invoice_id"] for r in msme}:
+            db.log_action(conn, invoice_id, f"Demo: skipped ahead {label}", "Demo control")
+    return len(waiting), len(msme)

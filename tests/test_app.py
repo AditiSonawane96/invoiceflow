@@ -101,5 +101,24 @@ class Screens(unittest.TestCase):
         self.assertIn("signin_Manager", [b.key for b in at.button])   # back on the sign-in screen
 
 
+class SkipAhead(unittest.TestCase):
+
+    def test_skip_moves_approval_and_msme_clocks(self):
+        load_sample_invoices()
+        # Invoice 1 (PixelCraft, an MSME vendor): the Manager approves, so the MSME clock starts
+        routing.decide(routing.steps_for(1)[0]["approval_id"], "Approved")
+        due_before = tax.msme_due_date(db.get_invoice(1)["accepted_date"], True)
+
+        waiting, msme = routing.advance_time(24 * 7)
+
+        self.assertEqual(waiting, 6)   # the 6 clean invoices are waiting for an approver
+        self.assertEqual(msme, 1)      # only invoice 1 has an accepted MSME clock
+        due_after = tax.msme_due_date(db.get_invoice(1)["accepted_date"], True)
+        self.assertEqual((due_before - due_after).days, 7)
+        flags = {w["flag"] for w in routing.waiting_for("Manager")}
+        self.assertEqual(flags, {"Escalated"})   # 7 days is well over 48 hours
+        load_sample_invoices()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -52,7 +52,7 @@ Steps 1 to 6 were built and tested before these notes started (see the git histo
 
 **Oddities**
 - There is no "Paid" status (real payments are out of scope), so Ready to pay invoices stay on the MSME list.
-- "Advance time 24h" moves approval waiting times only, not MSME dates, so seeing a red MSME row in the app takes a real wait.
+- (Fixed 4 Dec) Demo tools now have "+1 day" and "+1 week", which move both the approval waiting times and the MSME clocks, so a red MSME row can be shown in a demo.
 
 **How to try it**
 1. Reset demo data. Upload invoices 01 and 04 and send both for approval.

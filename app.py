@@ -1085,11 +1085,20 @@ def demo_tools():
             st.session_state.last_upload = None
             st.session_state.queue_version += 1
             st.success("Back to a fresh start.")
-        st.caption("Pretend a day has passed. Invoices waiting over 24h get a Reminder badge, "
-                   "over 48h an Escalated badge.")
-        if st.button("Skip ahead 1 day", width="stretch"):
-            count = routing.advance_time(24)
-            st.success(f"{count} waiting invoice(s) are now 1 day older.")
+        st.caption("Pretend time has passed. Invoices waiting over 24h get a Reminder badge, over 48h "
+                   "an Escalated badge, and MSME payment days left go down.")
+        one_day, one_week = st.columns(2)
+        skip = 24 if one_day.button("+1 day", width="stretch") else 0
+        skip = 24 * 7 if one_week.button("+1 week", width="stretch") else skip
+        if skip:
+            waiting, msme = routing.advance_time(skip)
+            if waiting == 0 and msme == 0:
+                st.info("Nothing to age yet. Send an invoice for approval first.")
+            else:
+                label = "1 day" if skip == 24 else "1 week"
+                parts = [f"{waiting} waiting for approval"] if waiting else []
+                parts += [f"{msme} MSME deadline(s)"] if msme else []
+                st.success(f"Skipped ahead {label}: " + " and ".join(parts) + " moved.")
 
 
 # Not signed in yet: show only the sign-in screen
