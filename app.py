@@ -1018,7 +1018,8 @@ def dashboard_page():
         stuck.sort(key=lambda x: -x[0])
         if not stuck:
             st.markdown(":gray[Nothing waiting for approval.]")
-        with st.container(border=True, gap=None):
+        # Only draw the box when there is something to put in it
+        with (st.container(border=True, gap=None) if stuck else st.empty()):
             for hours, inv, who in stuck[:6]:
                 flag = routing.flag_for(hours)
                 colour = {"Escalated": "red", "Reminder": "orange"}.get(flag, "gray")
@@ -1035,7 +1036,7 @@ def dashboard_page():
                       key=lambda inv: inv["days_left"])
         if not msme:
             st.markdown(":gray[No MSME deadlines yet. The clock starts when the Manager approves.]")
-        with st.container(border=True, gap=None):
+        with (st.container(border=True, gap=None) if msme else st.empty()):
             for inv in msme[:6]:
                 colour = "red" if inv["days_left"] < MSME_WARNING_DAYS else "green"
                 a, b, c = st.columns([2.2, 1.2, 1.2], vertical_alignment="center")
