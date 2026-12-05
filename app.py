@@ -280,7 +280,6 @@ def upload_page():
     if not live:
         page_header("Add an invoice", "Pick a sample vendor invoice. The system reads it and checks it for problems.")
         show_flash()
-        st.info("This demo uses 22 sample invoices. Pick one below to try it.", icon=":material/info:")
         samples = demo.sample_files()
         with st.container(horizontal=True, vertical_alignment="bottom"):
             picked = st.selectbox("Sample invoice", samples, format_func=lambda p: p.stem.replace("_", " "),

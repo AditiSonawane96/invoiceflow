@@ -51,7 +51,7 @@ class DemoMode(unittest.TestCase):
         at = AppTest.from_file(APP, default_timeout=30)
         at.run()
         at.button(key="signin_AP executive").click().run()
-        self.assertTrue(any("22 sample invoices" in i.value for i in at.info))
+        self.assertEqual(len(at.info), 0)   # no highlighted note on the Upload page
         self.assertEqual(len(at.get("file_uploader")), 0)   # no upload box in the demo
         [b for b in at.button if b.label == "Add this invoice"][0].click().run()
         self.assertFalse(at.exception)
