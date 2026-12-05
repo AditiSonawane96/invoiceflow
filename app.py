@@ -455,10 +455,24 @@ def process_upload(file_name, pdf_bytes, api_key=None):
 
 
 # Draw the outcome of one upload as a single card: what happened and what to do next
+# One plain message whenever Claude can't read a file, whatever the cause (no credit,
+# bad key, too busy, Anthropic down...). The real reason is tucked under "Technical details".
+READ_FAILED_MESSAGE = "Claude couldn't read your file. Please try again later."
+
+
+def show_read_failed(file_name, reason, raw_reply=None):
+    st.warning(READ_FAILED_MESSAGE, icon=":material/warning:")
+    with st.expander("Technical details"):
+        st.markdown(f"**File:** {file_name}  \n**Reason:** {reason or 'unknown'}")
+        if raw_reply:
+            st.code(raw_reply)
+
+
 def show_upload_result(upload):
-    # A visitor's own key did not work: nothing was saved
+    # A visitor's own key could not be used to read the file: nothing was saved
     if upload.get("byok_error"):
-        st.error(f"Claude could not read **{upload['file']}**: {upload['byok_error']}", icon=":material/key_off:")
+        with st.container(border=True):
+            show_read_failed(upload["file"], upload["byok_error"])
         return
     # Demo mode refused a PDF that is not one of the samples
     if upload.get("demo_refused"):
@@ -468,10 +482,8 @@ def show_upload_result(upload):
         return
     with st.container(border=True):
         if not upload["ok"]:
-            st.error(f"Claude could not read **{upload['file']}**. You can type the fields in on the Review page.")
-            with st.expander("Technical details"):
-                st.write(upload["error"])
-                st.code(upload["raw"] or "(no reply)")
+            # Saved with empty fields, so the fields can be typed in on the Review page
+            show_read_failed(upload["file"], upload["error"], upload["raw"])
         else:
             check_result = upload["check_result"]
             vendor = check_result["vendor"]

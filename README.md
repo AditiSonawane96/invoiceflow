@@ -70,10 +70,10 @@ Tax rates here are for the demo only and haven't been checked by a CA.
 ## Tests
 
 ```bash
-python -m unittest tests.test_rules tests.test_app tests.test_demo -v    # rules, screens, demo mode; free
+python -m unittest tests.test_rules tests.test_app tests.test_demo tests.test_read_errors tests.test_postgres -v    # free
 python -m tests.test_against_expected                    # 12 sample invoices vs the answer key, free
 python -m tests.eval_extraction                          # AI extraction eval on saved answers, free
 python -m tests.eval_extraction --live                   # same, asking Claude again (costs a few cents)
 ```
 
-Latest results: 33 of 33 rule, screen and demo-mode tests pass, 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.
+Latest results: 42 automated tests pass (rules, screens, demo mode, error messages, online database), 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.
