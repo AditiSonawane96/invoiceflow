@@ -19,3 +19,6 @@ invoiceflow_sample_data.zip
 # Uploaded invoice PDFs (local demo files)
 uploads/
 workspaces/
+
+# Secrets prepared for pasting into Streamlit Cloud (never commit)
+streamlit_secrets_to_paste.toml
