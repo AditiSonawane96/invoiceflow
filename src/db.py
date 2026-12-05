@@ -106,6 +106,16 @@ class _PgConnection:
 
 # One shared pool of open connections to Neon, so each page does not wait to reconnect
 _pool = None
+# Workspaces (schemas) already created, so we only ask the database once per workspace
+_ready_schemas = set()
+
+
+def close_pool():
+    global _pool
+    if _pool is not None:
+        _pool.close()
+        _pool = None
+    _ready_schemas.clear()
 
 
 def _get_pool():
@@ -126,7 +136,9 @@ def get_connection():
     if using_postgres():
         schema = current_workspace() or "main"
         with _get_pool().connection() as raw:
-            raw.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+            if schema not in _ready_schemas:
+                raw.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+                _ready_schemas.add(schema)
             raw.execute(f'SET search_path TO "{schema}"')
             yield _PgConnection(raw)
         return
@@ -304,6 +316,7 @@ def reset_db():
         schema = current_workspace() or "main"
         with get_connection() as conn:
             conn.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+        _ready_schemas.discard(schema)
     else:
         path = current_db_path()
         if path.exists():

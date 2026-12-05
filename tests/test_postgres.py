@@ -51,6 +51,7 @@ class OnlineDatabase(unittest.TestCase):
             with db.get_connection() as conn:
                 conn.execute(f'DROP SCHEMA IF EXISTS "{ws}" CASCADE')
         db.set_workspace_resolver(None)
+        db.close_pool()
         os.environ.pop("DATABASE_URL", None)
 
     def use(self, ws):
