@@ -4,7 +4,7 @@ An invoice approval tool for the accounts payable team at a small Indian company
 
 I'm a Technical Program Manager learning to code, and this is a portfolio project. I planned it the way I would at work (problem, requirements, design, then a phased build) and I'm building it step by step with Claude Code.
 
-**Try it live:** https://invoiceflow-mvp.streamlit.app (demo mode: pick a sample invoice, then sign in as each role to follow it through approval)
+**Try it live:** https://invoiceflow-mvp.streamlit.app. Sign in with Google to get your own private workspace, paste your own Anthropic API key to have Claude read an invoice, then switch roles (AP executive, Manager, Finance lead, Director) to follow it through approval. Your invoices stay in your account; your key is never stored.
 
 Project board: https://aditisonawane96.github.io/invoiceflow/tracker/
 
@@ -23,6 +23,12 @@ Most small AP teams handle invoices by hand. Invoices arrive without a PO, appro
 
 Every action is saved in an audit log.
 
+Also built in:
+- **Sign in with Google:** each account gets its own private workspace in an online database, so invoices are still there next time and nobody else can see them.
+- **Your own API key:** the public app never uses the owner's Claude account. Visitors paste their own key, used only for their session and never stored.
+- **Money safety:** a step can only be approved once, money already waiting for approval counts against the PO, and a final approval is refused rather than over-billing a PO.
+- **Clear errors:** if Claude can't read a file, people see one plain message; the real reason is under "Technical details".
+
 ## Progress
 
 | Phase | Status |
@@ -30,7 +36,8 @@ Every action is saved in an audit log.
 | Planning, requirements, design | Done |
 | Build (8 steps) | All 8 steps done |
 | Testing | Done: 12 of 12 invoices match, extraction 100% on 22 invoices |
-| Deploy and case study | Deployed (demo mode); case study not started |
+| Deploy | Live with Google sign-in and private workspaces |
+| Case study | Not started |
 
 Build steps:
 
@@ -45,11 +52,13 @@ Build steps:
 
 ## Built with
 
-Python, Streamlit, SQLite and the Claude API.
+Python, Streamlit and the Claude API. SQLite on a laptop and in tests; Postgres (Neon) for the public app, with Google sign-in through Streamlit.
+
+The requirements changed during the build (for example, logins moved from V2 into the MVP). The list of changes and why is in `CLAUDE.md` under "Requirement changes during the build", and on the project board.
 
 ## Run it
 
-You need Python 3 and an Anthropic API key.
+You need Python 3. An Anthropic API key is optional (see below).
 
 ```bash
 git clone https://github.com/AditiSonawane96/invoiceflow.git
@@ -57,11 +66,13 @@ cd invoiceflow
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-echo "ANTHROPIC_API_KEY=your-key-here" > .env
+echo "ANTHROPIC_API_KEY=your-key-here" > .env     # optional
 streamlit run app.py
 ```
 
-**Demo mode:** without an API key the app runs in demo mode. It never calls Claude and uses Claude's saved readings of the 22 sample invoices instead, so the public version costs nothing to run. With a key in `.env`, Claude reads every upload live. On the public demo, visitors can also paste **their own** Anthropic API key to read any invoice live, billed to their account; the key is kept only for their browser session and never stored.
+**With a key in `.env`**, Claude reads every upload automatically. **Without one**, the app asks you to paste a key on the Upload page when you want Claude to read a file. Either way your laptop keeps one local database.
+
+**The public app** has no API key of its own, so it never uses the owner's Claude account. Visitors sign in with Google and paste their own key.
 
 Try the invoices in `sample_data/invoices/`. All the data is made up. Invoices 01 to 06 are clean and 07 to 12 each have one problem.
 
@@ -70,10 +81,10 @@ Tax rates here are for the demo only and haven't been checked by a CA.
 ## Tests
 
 ```bash
-python -m unittest tests.test_rules tests.test_app tests.test_demo tests.test_read_errors tests.test_postgres -v    # free
+python -m unittest tests.test_rules tests.test_app tests.test_demo tests.test_read_errors tests.test_postgres -v    # free; the online-database test runs only if TEST_DATABASE_URL is set
 python -m tests.test_against_expected                    # 12 sample invoices vs the answer key, free
 python -m tests.eval_extraction                          # AI extraction eval on saved answers, free
 python -m tests.eval_extraction --live                   # same, asking Claude again (costs a few cents)
 ```
 
-Latest results: 42 automated tests pass (rules, screens, demo mode, error messages, online database), 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.
+Latest results: 46 automated tests pass (rules, screens, demo mode, error messages, money safety, online database), 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.

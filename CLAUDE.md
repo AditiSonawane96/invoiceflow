@@ -140,3 +140,22 @@ Real payments, ERP integration, real emails, live GST portal (GSTR 2B) check, lo
 - Every action visible in the audit log
 - README with setup steps, screenshots and a short demo script
 - Deployed on Streamlit Community Cloud
+
+## Requirement changes during the build
+The plan above is the original. These changes were agreed during the build; where they differ, they win.
+
+| Date | Change | Original plan | Why |
+|---|---|---|---|
+| 3 Dec | Role sign-in screen (AP executive, Manager, Finance lead, Director); each role sees only its own pages | Approver picked from a dropdown, no sign-in | The dropdown was confusing: people couldn't tell who they were or what was theirs to do |
+| 3 Dec | TDS override moved from the Review page to the Finance lead's approval details | Finance overrides TDS on the Review page | Review belongs to the AP executive; overriding TDS is a Finance decision |
+| 3 Dec | UX redesign: Review work queue (problems first), one-click "Use suggested PO", approval cards with one-click Approve, plain status names ("Uploaded" shown as "Ready to send") | Basic forms and tables | Senior design review: organise screens around each person's work |
+| 4 Dec | Extraction eval with 10 harder invoices (scans, dates in words, two pages, discounts) | Test only the 12 samples | The 12 clean samples made 100% too easy to prove anything |
+| 4 Dec | Public app never uses the owner's Claude account: no API key on the server | Key in Streamlit secrets | The owner's Claude account must not pay for visitors |
+| 4 Dec | Demo script dropped from the definition of done (README screenshots stay) | README with a short demo script | Not needed |
+| 5 Dec | Visitors bring their own Anthropic API key (session only, never stored); built-in sample invoices removed from the public app | Owner's key reads every upload | Real AI reading without cost to the owner |
+| 5 Dec | Sign in with Google; each account gets a private workspace in an online Postgres database (Neon); PDFs stored in the database | Logins out of scope (V2); SQLite file | Visitors must not see each other's invoices, and data must still be there the next day |
+| 5 Dec | One plain message when Claude can't read a file ("Claude couldn't read your file. Please try again later."), real reason under Technical details | Show the raw error | Building the right product; raw API errors confuse users |
+| 5 Dec | A step can only be approved once; fees on invoices waiting for approval count against the PO; final approval refused rather than over-billing a PO | PO balance counted approved invoices only | Two money bugs found in edge-case testing: double billing and PO over-use |
+| 5 Dec | Demo tools "+1 day" / "+1 week" also move MSME clocks | Advance approval time only | To show the MSME "under 7 days" warning in a demo |
+
+Still out of scope (V2): real payments, ERP integration, real emails, live GST portal check, retroactive PO creation, multiple currencies. New V2 idea: treat "AI unavailable" as a normal state (queue invoices to read later, alert the budget owner).

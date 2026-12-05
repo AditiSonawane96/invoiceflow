@@ -78,12 +78,12 @@ a{color:var(--blue)}
 <body>
 <div class="wrap">
   <h1>InvoiceFlow project board</h1>
-  <p class="mute">Invoice approval MVP for AP teams at Indian SMEs. Last updated 4 Dec 2026. <a href="https://github.com/AditiSonawane96/invoiceflow">Code on GitHub</a></p>
+  <p class="mute">Invoice approval MVP for AP teams at Indian SMEs. Last updated 5 Dec 2026. <a href="https://github.com/AditiSonawane96/invoiceflow">Code on GitHub</a></p>
 
   <ul class="phases" id="phases"></ul>
 
   <section class="exec">
-    <div class="exec-head"><h2>Executive summary</h2><span class="rag">On track</span><span class="mute">Week of 30 Nov 2026</span></div>
+    <div class="exec-head"><h2>Executive summary</h2><span class="rag">On track</span><span class="mute">Week of 30 Nov to 5 Dec 2026</span></div>
     <div class="kpis" id="kpis"></div>
     <div class="exec-cols">
       <div><h3>Done this week</h3><ul>
@@ -93,11 +93,16 @@ a{color:var(--blue)}
         <li>Step 8 done: Finance dashboard. All 8 build steps complete</li>
         <li>Testing done: 12 of 12 invoices match the answer key; AI extraction 100% on 22 invoices (incl. 10 harder ones), run twice</li>
         <li>UX redesign: role sign-in, work queue with one-click fixes, approval cards, consistent style</li>
-        <li>Live at invoiceflow-mvp.streamlit.app in demo mode (no Claude calls, no cost)</li>
+        <li>Live at invoiceflow-mvp.streamlit.app</li>
+        <li>Sign in with Google: each account gets a private workspace in an online database (Neon); data is still there next time</li>
+        <li>Visitors bring their own Anthropic API key, so the owner's Claude account is never used</li>
+        <li>Two money bugs fixed: double approval, and two invoices over-using one PO</li>
+        <li>10 requirement changes agreed and recorded (see "Requirement changes" below)</li>
       </ul></div>
       <div><h3>Next</h3><ul>
-        <li>README screenshots and demo script</li>
+        <li>README screenshots</li>
         <li>Portfolio case study</li>
+        <li>Confirm TDS rates with a CA</li>
       </ul></div>
       <div><h3>Risks and asks</h3><ul>
         <li>TDS rates need a CA to confirm before the demo (IF-29)</li>
@@ -110,7 +115,25 @@ a{color:var(--blue)}
       <tr><td>Full build (steps 7 and 8)</td><td>Done</td><td>3 Dec 2026</td></tr>
       <tr><td>Testing</td><td>Done</td><td>4 Dec 2026</td></tr>
       <tr><td>Deploy</td><td>Done</td><td>4 Dec 2026</td></tr>
+      <tr><td>Google sign-in, private workspaces, money safety</td><td>Done</td><td>5 Dec 2026</td></tr>
       <tr><td>Case study</td><td>Not started</td><td>Target to be set</td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="exec" style="border-top-color:#8764b8">
+    <div class="exec-head"><h2>Requirement changes</h2><span class="mute">Agreed during the build. Full list in CLAUDE.md.</span></div>
+    <table class="ms"><thead><tr><th>Date</th><th>Change</th><th>Original plan</th><th>Why</th></tr></thead><tbody>
+      <tr><td>3 Dec</td><td>Role sign-in; each role sees only its own pages</td><td>Approver picked from a dropdown</td><td>The dropdown was confusing</td></tr>
+      <tr><td>3 Dec</td><td>TDS override moved to the Finance lead's approval</td><td>On the AP Review page</td><td>It's a Finance decision</td></tr>
+      <tr><td>3 Dec</td><td>UX redesign: work queue, one-click PO fix, approval cards</td><td>Basic forms and tables</td><td>Design review: screens built around each person's work</td></tr>
+      <tr><td>4 Dec</td><td>Eval with 10 harder invoices</td><td>12 clean samples only</td><td>100% on clean samples proved little</td></tr>
+      <tr><td>4 Dec</td><td>No API key on the public server</td><td>Key in Streamlit secrets</td><td>Owner's Claude account must not pay for visitors</td></tr>
+      <tr><td>4 Dec</td><td>Demo script dropped</td><td>README with a demo script</td><td>Not needed</td></tr>
+      <tr><td>5 Dec</td><td>Visitors bring their own API key; built-in samples removed from the public app</td><td>Owner's key reads uploads</td><td>Real AI reading at no cost to the owner</td></tr>
+      <tr><td>5 Dec</td><td>Sign in with Google + private workspace per account (Neon Postgres)</td><td>Logins in V2; SQLite</td><td>Privacy between visitors; data kept between visits</td></tr>
+      <tr><td>5 Dec</td><td>One plain message when Claude can't read a file</td><td>Raw error shown</td><td>Raw API errors confuse users</td></tr>
+      <tr><td>5 Dec</td><td>Approve once only; waiting money counts against the PO; final approval can't over-bill</td><td>Approved invoices only counted</td><td>Money bugs found in edge-case testing</td></tr>
+      <tr><td>5 Dec</td><td>Demo time skip also moves MSME clocks</td><td>Approval clock only</td><td>To show the MSME warning in a demo</td></tr>
     </tbody></table>
   </section>
 
@@ -120,6 +143,7 @@ a{color:var(--blue)}
     <section class="panel">
       <h2>Progress log</h2>
       <ul>
+        <li><b>5 Dec 2026</b> Google sign-in with private workspaces (Neon), bring-your-own-key, plain error message, and two money bugs fixed (double approval, PO over-use). 46 automated tests pass. Requirement changes recorded.</li>
         <li><b>4 Dec 2026</b> Deployed: invoiceflow-mvp.streamlit.app, in demo mode so visitors never use the owner's Claude account.</li>
         <li><b>4 Dec 2026</b> Testing and eval done: answer key 12 of 12, extraction 100% on 22 invoices. Design overhaul: role sign-in, Review work queue with one-click fixes, approval cards, Dashboard "stuck in approval". Next: deploy.</li>
         <li><b>3 Dec 2026</b> Step 8 done: Finance dashboard.</li>
@@ -134,6 +158,7 @@ a{color:var(--blue)}
         <li>Extraction errors. Strict JSON prompt, rule checks and human review.</li>
         <li>Scope creep. Anything outside scope goes to V2.</li>
         <li>TDS rates unconfirmed. Confirm with a CA before the demo (IF-29).</li>
+        <li>Login and database secrets live only in Streamlit Cloud; losing them turns sign-in off (the app falls back to temporary per-tab workspaces).</li>
       </ul>
     </section>
     <section class="panel">
@@ -143,7 +168,9 @@ a{color:var(--blue)}
         <li>Approvals, reminders and escalation simulated, no real emails</li>
         <li>TDS on fee only, GST checks, MSME 45 day countdown</li>
         <li>Sample data only, no real vendor data</li>
-        <li>V2: payments, ERP, real emails, GST portal, logins</li>
+        <li>Google sign-in and private workspaces brought into the MVP (was V2)</li>
+        <li>Public app never uses the owner's Claude account</li>
+        <li>V2: payments, ERP, real emails, GST portal, "AI unavailable" queue</li>
       </ul>
     </section>
   </div>
@@ -155,7 +182,7 @@ a{color:var(--blue)}
 // Project phases: 'done', 'now' or ''
 const PHASES = [
   ['Planning','done'], ['Requirements','done'], ['Design','done'],
-  ['Development','now'], ['Testing',''], ['Deployment',''], ['Case study','']
+  ['Development','done'], ['Testing','done'], ['Deployment','done'], ['Case study','now']
 ];
 
 const COLUMNS = ['Backlog', 'To do', 'In progress', 'In review', 'Done'];
@@ -193,14 +220,20 @@ const ITEMS = [
   ['IF-21','24h and 48h reminder flags','Done','Story',3,'dev','Built in step 6. Simulated, no real emails.',['Reminder flag at 24h','Escalation flag at 48h'],2],
   ['IF-19','TDS suggestion','Done','Story',3,'dev','Built in step 7. TDS on fee only. Finance can override.',['TDS rate lookup','Show suggested deduction'],2],
   ['IF-20','MSME 45 day countdown','Done','Story',3,'dev','Built in step 7, shown on the Dashboard.',['Flag MSME vendors','Days left'],2],
-  ['IF-26','README and clean repo','In progress','Task',3,'deploy','Screenshots come after the dashboard.',['Requirements file','README with screenshots'],1],
+  ['IF-26','README and clean repo','In progress','Task',3,'deploy','README updated for sign-in and own-key use. Screenshots still to add.',['Requirements file','README text','README screenshots'],2],
+  ['IF-30','Role sign-in and per-role pages','Done','Story',2,'dev','Requirement change, 3 Dec.',['Role picker','Pages per role'],2],
+  ['IF-31','Google sign-in and private workspaces','Done','Story',1,'dev','Requirement change, 5 Dec. Neon Postgres, one schema per account; PDFs stored in the database.',['Google OAuth client','Neon database','Workspace per account','Tested with two accounts'],4],
+  ['IF-32','Bring your own API key','Done','Story',2,'dev','Requirement change, 5 Dec. Key kept for the session only; never stored.',['Key box','Forget my key','Key never stored (tested)'],3],
+  ['IF-33','Money safety: approve once, PO commitments','Done','Story',1,'dev','Found in edge-case testing, fixed 5 Dec.',['Approve once only','Waiting money counts against PO','Final approval re-check'],3],
+  ['IF-34','Plain message when Claude cannot read a file','Done','Story',3,'dev','Requirement change, 5 Dec.',['One message','Technical details','Tests for 5 failure types'],3],
+  ['IF-35','Extraction eval with harder invoices','Done','Story',2,'test','10 harder invoices; 100% on 22, two runs.',['Hard invoices','Eval script','History file'],3],
   ['IF-18','Dashboard','Done','Story',2,'dev','Built in step 8, redesigned with clickable KPIs and stuck-in-approval list.',['Counts by status','Invoice list with filters'],2],
   ['IF-29','Confirm TDS rates with a CA','Backlog','Task',3,'dev','',['Share assumptions','Update rates'],0],
   ['IF-22','Test extraction accuracy above 95%','Done','Story',2,'test','100% on 22 invoices (12 samples + 10 harder), 2 runs each.',['Field level check on all samples','Fix prompt misses'],2],
   ['IF-23','Test all violations and duplicates flagged','Done','Story',2,'test','tests/test_against_expected.py: 12 of 12.',['Run edge case invoices','Record results'],2],
   ['IF-24','Test PO auto-linking','Done','Story',3,'test','Covered by the answer-key test and rule tests.',['Valid PO invoices linked'],1],
-  ['IF-25','Time the demo: under 2 min','Backlog','Task',3,'test','',['Timed run-through'],0],
-  ['IF-27','Deploy to Streamlit Community Cloud','Done','Story',2,'deploy','Live at invoiceflow-mvp.streamlit.app. Demo mode: no API key on the server.',['Demo mode instead of secrets','Deploy and share link'],2],
+  ['IF-25','Time the demo: under 2 min','Backlog','Task',3,'test','Demo script dropped; timing still useful.',['Timed run-through'],0],
+  ['IF-27','Deploy to Streamlit Community Cloud','Done','Story',2,'deploy','Live at invoiceflow-mvp.streamlit.app. No Claude key on the server; Google sign-in and database secrets in Streamlit.',['No Claude key on server','Deploy and share link'],2],
   ['IF-28','Write portfolio case study','Backlog','Story',2,'case','',['Problem and decisions','Results vs metrics','Lessons learned'],0]
 ];
 
