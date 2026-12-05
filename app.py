@@ -12,6 +12,7 @@
 #   - One main (filled) button per area; reject always asks for a reason in a pop-up
 
 import base64
+import hashlib
 import json
 import uuid
 from datetime import date, datetime
@@ -54,26 +55,48 @@ st.html("""
 </style>
 """)
 
-# Private workspaces on the public demo: every visitor (browser tab) gets their own
-# database and upload folder, so nobody can see anyone else's invoices. A workspace
-# lasts for that tab's session; files older than a day are cleaned up.
-# On your laptop (live mode with your own key) the one normal database is used.
+# Who is using the app, and which private workspace holds their data. Three set-ups:
+#   1. Your laptop (your .env key):        one normal database, no Google sign-in
+#   2. Public app with Google sign-in:      each Google account has its own private
+#      (online database + login secrets)    workspace in the online database; it is
+#                                           still there tomorrow
+#   3. Public app without those secrets:    each browser tab gets a temporary private
+#                                           workspace that ends with the tab
 UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
-if not demo.live_ai_available():
-    if "workspace_id" not in st.session_state:
-        st.session_state.workspace_id = uuid.uuid4().hex     # long random name nobody can guess
+
+
+def google_sign_in_ready():
+    try:
+        return db.using_postgres() and "auth" in st.secrets
+    except Exception:          # no secrets file at all (e.g. on your laptop)
+        return False
+
+
+GOOGLE_ACCOUNTS = google_sign_in_ready()
+NEEDS_GOOGLE_SIGN_IN = GOOGLE_ACCOUNTS and not st.user.is_logged_in
+
+if GOOGLE_ACCOUNTS and st.user.is_logged_in:
+    # The workspace name comes from the Google email, scrambled (hashed) so the
+    # email itself is never used as a name. Same email -> same workspace every day.
+    email = (st.user.email or "").strip().lower()
+    st.session_state.workspace = "u_" + hashlib.sha256(email.encode()).hexdigest()[:24]
+elif not GOOGLE_ACCOUNTS and not demo.live_ai_available():
+    if "workspace" not in st.session_state:
+        st.session_state.workspace = "t_" + uuid.uuid4().hex     # long random name nobody can guess
         demo.clean_old_workspaces(db.DB_PATH.parent / "workspaces", UPLOAD_DIR)
-    workspace = st.session_state.workspace_id
-    (db.DB_PATH.parent / "workspaces").mkdir(exist_ok=True)
-    st.session_state.workspace_db = str(db.DB_PATH.parent / "workspaces" / f"{workspace}.db")
-    UPLOAD_DIR = UPLOAD_DIR / workspace
-# Every database call asks "whose session is this?" and opens that visitor's file
-# (button actions included). No workspace (your laptop) means the normal database.
-db.set_path_resolver(lambda: st.session_state.get("workspace_db"))
+
+if st.session_state.get("workspace"):
+    UPLOAD_DIR = UPLOAD_DIR / st.session_state.workspace
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-# Make sure the database and tables exist (loads vendors and POs on first run)
-db.init_db()
+# Every database call asks "whose session is this?" and opens that user's workspace
+# (button actions included). No workspace (your laptop) means the normal database.
+db.set_workspace_resolver(lambda: st.session_state.get("workspace"))
+
+# Make sure the database and tables exist (loads vendors and POs on first run).
+# Skipped until the person has signed in with Google, when that is required.
+if not NEEDS_GOOGLE_SIGN_IN:
+    db.init_db()
 
 # Streamlit reruns this whole file on every click, so normal variables are forgotten.
 # st.session_state is a small memory that survives those reruns.
@@ -239,9 +262,12 @@ def show_checks(check_list):
 
 
 # Show the invoice PDF, or a warning if the file is gone
-def show_pdf(pdf_path_text, height=820):
-    pdf_path = Path(pdf_path_text or "")
-    if pdf_path.is_file():
+# Show the invoice PDF: from the database if it is stored there, otherwise from the file
+def show_pdf(invoice, height=820):
+    pdf_path = Path(invoice.get("pdf_path") or "")
+    if invoice.get("pdf_data"):
+        st.pdf(bytes(invoice["pdf_data"]), height=height)
+    elif pdf_path.is_file():
         st.pdf(pdf_path, height=height)
     else:
         st.warning("PDF file not found. It may have been deleted from the uploads folder.")
@@ -330,9 +356,13 @@ def forget_key():
 
 
 def own_key_section():
+    if GOOGLE_ACCOUNTS:
+        privacy = ("Your key is never stored. Your invoices are saved privately to your account, "
+                   "so they are still here next time you sign in.")
+    else:
+        privacy = "Your key and your invoices are private to you, never stored, and gone when you close this tab."
     st.info("**Use your own Anthropic API key.** Paste it below and Claude reads any invoice PDF. "
-            "Charges go to your Anthropic account. Your key and your invoices are private to you, "
-            "never stored, and gone when you close this tab.", icon=":material/key:")
+            "Charges go to your Anthropic account. " + privacy, icon=":material/key:")
     with st.container():
         key = st.text_input("Your Anthropic API key", type="password", key="own_key",
                             placeholder="sk-ant-...").strip()
@@ -415,7 +445,7 @@ def process_upload(file_name, pdf_bytes, api_key=None):
 
     check_result = run_checks(data)
     status = status_from(check_result)
-    invoice_id = db.save_invoice(data, check_result, status, pdf_path)
+    invoice_id = db.save_invoice(data, check_result, status, pdf_path, pdf_data=pdf_bytes)
     apply_tds(invoice_id, data, check_result)   # suggested TDS and net payable
 
     return {
@@ -597,7 +627,7 @@ def review_detail(invoice):
     # The PDF page is about 600px wide at normal zoom, so the PDF column gets the bigger share
     left, right = st.columns([1.45, 1], gap="medium")
     with left:
-        show_pdf(invoice["pdf_path"], height=900)
+        show_pdf(invoice, height=900)
     with right:
         edited, save_clicked, send_clicked = review_form(invoice, data, original, failed, check_result, k)
         # Reject sits apart from the main actions, and always asks why
@@ -862,7 +892,7 @@ def approval_details(role, item, steps, po_rows):
                 flash(f"TDS set to {money(new_tds)}")
                 st.rerun()
 
-    show_pdf(item["pdf_path"], height=700)
+    show_pdf(item, height=700)
     with st.expander("History of this invoice"):
         show_history(invoice_id)
 
@@ -1150,6 +1180,31 @@ def demo_tools():
 
 # Not signed in yet: show only the sign-in screen
 # (a one-page hidden menu, so no leftover menu from the last person shows up)
+# Public app with Google accounts: sign in with Google first
+def google_sign_in_page():
+    st.html("""<style>[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"],
+               [data-testid="stExpandSidebarButton"] {display: none;}</style>""")
+    st.html(f"""
+      <div class="if-hero">
+        <img src="data:image/svg+xml;base64,{base64.b64encode((ASSETS / "icon.svg").read_bytes()).decode()}" width="60">
+        <h1>Welcome to InvoiceFlow</h1>
+        <p>Vendor invoices read by AI, checked against your POs and approved by the right people.</p>
+      </div>""")
+    _, centre, _ = st.columns([1, 1.2, 1])
+    with centre, st.container(border=True, horizontal_alignment="center"):
+        st.markdown("**Sign in to get your own private workspace.**  \n"
+                    ":gray[Your invoices are saved to your account and only you can see them.]")
+        st.button("Sign in with Google", type="primary", icon=":material/login:", width="stretch",
+                  on_click=st.login, args=("google",))
+
+
+if NEEDS_GOOGLE_SIGN_IN:
+    pages = [st.Page(google_sign_in_page, title="Sign in", url_path="sign-in", default=True)] + [
+        st.Page(lambda: google_sign_in_page(), title="Sign in", url_path=page.url_path) for page in NAV_PAGES.values()
+    ]
+    st.navigation(pages, position="hidden").run()
+    st.stop()
+
 if st.session_state.role is None:
     # Every page address (e.g. /review) also shows the sign-in screen, so refreshing the
     # browser never shows "Page not found"; after signing in you land back on that page.
@@ -1178,8 +1233,13 @@ current = st.navigation(
 with st.sidebar:
     with st.container(border=True):
         st.markdown(f"{ROLE_INFO[role][0]} **{role}**  \n:gray[{sidebar_summary(role)}]")
-        st.button("Sign out", on_click=sign_out, icon=":material/logout:", width="stretch")
-    if not demo.live_ai_available():
+        if GOOGLE_ACCOUNTS:
+            st.button("Switch role", on_click=sign_out, icon=":material/swap_horiz:", width="stretch")
+            st.caption(f":material/account_circle: {st.user.email}")
+            st.button("Log out", on_click=st.logout, icon=":material/logout:", width="stretch")
+        else:
+            st.button("Sign out", on_click=sign_out, icon=":material/logout:", width="stretch")
+    if not demo.live_ai_available() and not GOOGLE_ACCOUNTS:
         st.caption(":material/info: Demo version")
     demo_tools()
 

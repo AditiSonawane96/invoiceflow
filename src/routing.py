@@ -11,7 +11,7 @@
 #   - Waiting over 24 hours: reminder flag. Over 48 hours: escalation flag (simulated, no emails)
 #   - Every action is written to the audit log
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from src import db
 
@@ -156,23 +156,30 @@ def advance_time(hours=24):
     hours = int(hours)
     days = hours // 24
     with db.get_connection() as conn:
+        # 1. Approval steps still waiting: move assigned_at back (date maths done in Python,
+        #    so it works the same in SQLite and Postgres)
         waiting = conn.execute(
-            "SELECT DISTINCT invoice_id FROM approvals WHERE decision IS NULL AND assigned_at IS NOT NULL"
+            "SELECT approval_id, invoice_id, assigned_at FROM approvals "
+            "WHERE decision IS NULL AND assigned_at IS NOT NULL"
         ).fetchall()
-        conn.execute(
-            f"""UPDATE approvals SET assigned_at = datetime(assigned_at, '-{hours} hours')
-                WHERE decision IS NULL AND assigned_at IS NOT NULL"""
-        )
-        # MSME clocks: only accepted invoices from MSME vendors that are not rejected
+        for row in waiting:
+            earlier = datetime.strptime(row["assigned_at"], "%Y-%m-%d %H:%M:%S") - timedelta(hours=hours)
+            conn.execute("UPDATE approvals SET assigned_at = ? WHERE approval_id = ?",
+                         (earlier.strftime("%Y-%m-%d %H:%M:%S"), row["approval_id"]))
+
+        # 2. MSME clocks: accepted invoices from MSME vendors that are not rejected
         msme = conn.execute(
-            """SELECT i.invoice_id FROM invoices i JOIN vendors v ON v.vendor_id = i.vendor_id
+            """SELECT i.invoice_id, i.accepted_date FROM invoices i JOIN vendors v ON v.vendor_id = i.vendor_id
                WHERE v.is_msme = 1 AND i.accepted_date IS NOT NULL AND i.status != 'Rejected'"""
         ).fetchall() if days else []
         for row in msme:
-            conn.execute(f"UPDATE invoices SET accepted_date = date(accepted_date, '-{days} days') "
-                         "WHERE invoice_id = ?", (row["invoice_id"],))
+            earlier = datetime.strptime(row["accepted_date"], "%Y-%m-%d") - timedelta(days=days)
+            conn.execute("UPDATE invoices SET accepted_date = ? WHERE invoice_id = ?",
+                         (earlier.strftime("%Y-%m-%d"), row["invoice_id"]))
+
         # One history line per invoice that was affected
         label = f"{days} day{'s' if days != 1 else ''}" if days else f"{hours}h"
         for invoice_id in {r["invoice_id"] for r in waiting} | {r["invoice_id"] for r in msme}:
             db.log_action(conn, invoice_id, f"Demo: skipped ahead {label}", "Demo control")
-    return len(waiting), len(msme)
+        waiting_invoices = {r["invoice_id"] for r in waiting}
+    return len(waiting_invoices), len(msme)

@@ -80,7 +80,8 @@ class DemoMode(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertEqual(len(at.get("file_uploader")), 1)   # upload box appears
         # The key is not written anywhere: not in this visitor's database file, nor the main one
-        for path in [Path(at.session_state["workspace_db"]), db.DB_PATH]:
+        workspace_file = db.DB_PATH.parent / "workspaces" / f"{at.session_state['workspace']}.db"
+        for path in [workspace_file, db.DB_PATH]:
             if path.exists():
                 self.assertNotIn(b"sk-ant-test", path.read_bytes())
         # "Forget my key" clears it
@@ -91,18 +92,18 @@ class DemoMode(unittest.TestCase):
     def test_visitors_cannot_see_each_others_invoices(self):
         visitor_a = self.sign_in_ap()
         visitor_b = self.sign_in_ap()
-        db_a = visitor_a.session_state["workspace_db"]
-        db_b = visitor_b.session_state["workspace_db"]
-        self.assertNotEqual(db_a, db_b)                  # separate private databases
-        self.assertNotEqual(Path(db_a), db.DB_PATH)      # and not the shared main one
+        ws_a = visitor_a.session_state["workspace"]
+        ws_b = visitor_b.session_state["workspace"]
+        self.assertNotEqual(ws_a, ws_b)                  # separate private workspaces
+        self.assertTrue((db.DB_PATH.parent / "workspaces" / f"{ws_a}.db").exists())
 
         # Visitor A adds an invoice (written straight into A's workspace)
         data = json.loads(demo.SAVED_ANSWERS.read_text())["01_pixelcraft_good.pdf"]
-        db.set_path_resolver(lambda: db_a)
+        db.set_workspace_resolver(lambda: ws_a)
         result = checks.run_all_checks(data, db.fetch_all("SELECT * FROM vendors"),
                                        db.fetch_all("SELECT * FROM purchase_orders"), [])
         db.save_invoice(data, result, "Uploaded", "x.pdf")
-        db.set_path_resolver(None)
+        db.set_workspace_resolver(None)
 
         visitor_a.run()
         visitor_b.run()

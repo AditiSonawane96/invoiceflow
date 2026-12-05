@@ -1,9 +1,13 @@
 # Exact versions, so every install (your laptop, Streamlit Cloud) gets the same
 # packages that passed the tests. Change a version only on purpose, then re-run the tests.
 
-# Web app framework for the UI screens ([pdf] adds the PDF viewer on the Review page)
-streamlit[pdf]==1.68.0
+# Web app framework for the UI screens ([pdf] adds the PDF viewer, [auth] adds Google sign-in via Authlib)
+streamlit[pdf,auth]==1.68.0
+Authlib==1.9.11
 # Official SDK to call Claude for invoice extraction (not used in demo mode)
 anthropic==2.16.0
 # Loads the API key from the .env file into the environment
 python-dotenv==1.2.4
+# Talks to the online Postgres database (Neon) used by the public app; [pool] keeps connections open
+psycopg[binary,pool]==3.3.9
+psycopg-pool==3.3.3

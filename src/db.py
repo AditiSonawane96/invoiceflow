@@ -1,17 +1,27 @@
-# src/db.py: everything to do with the SQLite database.
+# src/db.py: everything to do with the database.
 #
 # What this file does:
-#   1. Opens a connection to the database file (invoiceflow.db)
+#   1. Opens a connection to the database
 #   2. Creates the 5 tables if they do not exist yet
 #   3. Loads vendors and purchase orders from the sample CSV files
 #   4. Offers a "reset" that wipes everything and reloads the samples (for demos)
+#
+# Two kinds of database, same code:
+#   - SQLite (a file, invoiceflow.db): on your laptop and in the tests
+#   - Postgres (Neon, online): the public app, when DATABASE_URL is set.
+#     Each signed-in user gets their own "schema" (a private set of the 5 tables),
+#     so users can never see each other's data, and data survives app restarts.
+# The rest of the app writes SQL the SQLite way ("?" placeholders); for Postgres
+# this file translates it automatically.
 #
 # You can also reset from the terminal with:  python -m src.db
 
 import csv
 import json
 import os
+import re
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -23,31 +33,119 @@ DB_PATH = Path(os.environ.get("INVOICEFLOW_DB", PROJECT_ROOT / "invoiceflow.db")
 SAMPLE_DIR = PROJECT_ROOT / "sample_data"
 
 
-# Private workspaces (public demo): each visitor gets their own database file.
-# The app gives us a small function that returns the current visitor's file
-# (it reads their session). If there is none, everyone uses DB_PATH as normal.
-_path_resolver = None
+# The online database address, if any (set as a secret on Streamlit Cloud)
+def using_postgres():
+    return bool(os.environ.get("DATABASE_URL"))
 
 
-def set_path_resolver(function):
-    global _path_resolver
-    _path_resolver = function
+# ---------- Private workspaces ----------
+# The app gives us a small function that returns the current user's workspace name
+# (from their session). No name means the one normal database.
+#   SQLite:   workspace "abc" -> file workspaces/abc.db
+#   Postgres: workspace "abc" -> schema "abc"
+_workspace_resolver = None
+
+
+def set_workspace_resolver(function):
+    global _workspace_resolver
+    _workspace_resolver = function
+
+
+def current_workspace():
+    name = _workspace_resolver() if _workspace_resolver else None
+    # Only letters, digits and underscores, so the name is always safe to use
+    return re.sub(r"[^a-z0-9_]", "", name.lower()) if name else None
 
 
 def current_db_path():
-    path = _path_resolver() if _path_resolver else None
-    return Path(path) if path else DB_PATH
+    workspace = current_workspace()
+    return DB_PATH.parent / "workspaces" / f"{workspace}.db" if workspace else DB_PATH
 
 
-# Open a connection to the database.
-# row_factory = sqlite3.Row lets us read columns by name, like row["name"],
-# instead of by position, like row[1].
+# ---------- Postgres helpers ----------
+# Rows that can be read by name (row["name"]) or position (row[0]), like sqlite3.Row
+class Row(dict):
+    def __init__(self, names, values):
+        super().__init__(zip(names, values))
+        self._values = values
+
+    def __getitem__(self, key):
+        return self._values[key] if isinstance(key, int) else super().__getitem__(key)
+
+
+def _row_factory(cursor):
+    names = [column.name for column in cursor.description] if cursor.description else []
+    return lambda values: Row(names, values)
+
+
+# Translate our SQLite-style SQL to Postgres: "?" becomes "%s" (and a literal % becomes %%)
+def _pg_sql(sql):
+    return sql.replace("%", "%%").replace("?", "%s")
+
+
+# Table definitions: SQLite types -> Postgres types
+def _pg_ddl(sql):
+    return (sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+               .replace(" REAL", " DOUBLE PRECISION")
+               .replace(" BLOB", " BYTEA"))
+
+
+# Makes a Postgres connection look like the sqlite3 one the rest of the code uses
+class _PgConnection:
+    def __init__(self, raw):
+        self._raw = raw
+
+    def execute(self, sql, params=()):
+        return self._raw.execute(_pg_sql(sql), params)
+
+    def executescript(self, sql):
+        for statement in _pg_ddl(sql).split(";"):
+            if statement.strip():
+                self._raw.execute(statement)
+
+
+# One shared pool of open connections to Neon, so each page does not wait to reconnect
+_pool = None
+
+
+def _get_pool():
+    global _pool
+    if _pool is None:
+        from psycopg_pool import ConnectionPool   # only needed online
+        # check_connection: test each connection before use, since Neon closes idle ones
+        _pool = ConnectionPool(os.environ["DATABASE_URL"], min_size=1, max_size=5, open=True,
+                               kwargs={"row_factory": _row_factory}, check=ConnectionPool.check_connection)
+    return _pool
+
+
+# Open a connection to the right database and workspace.
+# Use it as:  with get_connection() as conn: ...
+# Changes are saved (committed) at the end, or undone if something fails.
+@contextmanager
 def get_connection():
-    conn = sqlite3.connect(current_db_path())
+    if using_postgres():
+        schema = current_workspace() or "main"
+        with _get_pool().connection() as raw:
+            raw.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+            raw.execute(f'SET search_path TO "{schema}"')
+            yield _PgConnection(raw)
+        return
+
+    path = current_db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    # row_factory = sqlite3.Row lets us read columns by name, like row["name"]
     conn.row_factory = sqlite3.Row
     # SQLite does not enforce foreign keys unless we switch them on
     conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 # The SQL that defines our 5 tables.
@@ -97,6 +195,7 @@ CREATE TABLE IF NOT EXISTS invoices (
     original_data   TEXT,          -- JSON text of the fields exactly as Claude read them (never edited)
     accepted_date   TEXT,          -- set when the Manager approves (starts MSME clock)
     pdf_path        TEXT,
+    pdf_data        BLOB,          -- the PDF itself, so it survives server restarts online
     uploaded_at     TEXT NOT NULL
 );
 
@@ -128,6 +227,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
 def create_tables():
     with get_connection() as conn:
         conn.executescript(CREATE_TABLES_SQL)
+        if using_postgres():
+            return   # online tables are always created with every column
         # Databases made before Step 5 have no extracted_data column.
         # "CREATE TABLE IF NOT EXISTS" does not add new columns, so add it here if missing.
         columns = [row["name"] for row in conn.execute("PRAGMA table_info(invoices)")]
@@ -139,10 +240,13 @@ def create_tables():
         # Same for tds_overridden, added in Step 7
         if "tds_overridden" not in columns:
             conn.execute("ALTER TABLE invoices ADD COLUMN tds_overridden INTEGER DEFAULT 0")
+        # pdf_data was added with Google sign-in (PDFs stored in the database)
+        if "pdf_data" not in columns:
+            conn.execute("ALTER TABLE invoices ADD COLUMN pdf_data BLOB")
 
 
 # Read vendors.csv and purchase_orders.csv and insert their rows.
-# "INSERT OR REPLACE" means loading twice will not create duplicates.
+# Only called on an empty database (first run, or after a reset).
 def load_sample_data():
     with get_connection() as conn:
         # Vendors: convert the "yes"/"no" MSME text into 1/0,
@@ -150,7 +254,7 @@ def load_sample_data():
         with open(SAMPLE_DIR / "vendors.csv", newline="") as f:
             for row in csv.DictReader(f):
                 conn.execute(
-                    """INSERT OR REPLACE INTO vendors
+                    """INSERT INTO vendors
                        (vendor_id, name, address, pan, gstin, is_msme, service_type, entity_type)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
@@ -169,7 +273,7 @@ def load_sample_data():
         with open(SAMPLE_DIR / "purchase_orders.csv", newline="") as f:
             for row in csv.DictReader(f):
                 conn.execute(
-                    """INSERT OR REPLACE INTO purchase_orders
+                    """INSERT INTO purchase_orders
                        (po_number, vendor_id, description, po_amount, amount_billed, status)
                        VALUES (?, ?, ?, ?, ?, ?)""",
                     (
@@ -193,12 +297,17 @@ def init_db():
         load_sample_data()
 
 
-# Demo reset: delete the database file and build it again from the CSVs.
-# This wipes all uploaded invoices, approvals and audit history.
+# Demo reset: delete the database (or this user's online schema) and build it
+# again from the CSVs. This wipes all uploaded invoices, approvals and history.
 def reset_db():
-    path = current_db_path()
-    if path.exists():
-        path.unlink()
+    if using_postgres():
+        schema = current_workspace() or "main"
+        with get_connection() as conn:
+            conn.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+    else:
+        path = current_db_path()
+        if path.exists():
+            path.unlink()
     create_tables()
     load_sample_data()
 
@@ -228,13 +337,15 @@ def log_action(conn, invoice_id, action, actor, details=""):
 #   result:  output of checks.run_all_checks()
 #   status:  the status to save (Uploaded, Needs review or Blocked)
 # Returns the new invoice_id.
-def save_invoice(data, result, status, pdf_path):
+#   pdf_data: the PDF file's bytes (kept in the database so it survives restarts)
+def save_invoice(data, result, status, pdf_path, pdf_data=None):
     with get_connection() as conn:
-        cursor = conn.execute(
-            """INSERT INTO invoices (status, pdf_path, uploaded_at, original_data) VALUES (?, ?, ?, ?)""",
-            (status, str(pdf_path), now_text(), json.dumps(data)),
-        )
-        invoice_id = cursor.lastrowid
+        # RETURNING hands back the new invoice_id (works in both SQLite and Postgres)
+        invoice_id = conn.execute(
+            """INSERT INTO invoices (status, pdf_path, uploaded_at, original_data, pdf_data)
+               VALUES (?, ?, ?, ?, ?) RETURNING invoice_id""",
+            (status, str(pdf_path), now_text(), json.dumps(data), pdf_data),
+        ).fetchone()[0]
         # Fill in the fields with the same code the Review page uses for edits
         _write_fields(conn, invoice_id, data, result, status)
         # Record the upload and the check outcome in the audit log
