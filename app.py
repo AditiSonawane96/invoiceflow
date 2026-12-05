@@ -13,6 +13,7 @@
 
 import base64
 import json
+import uuid
 from datetime import date, datetime
 from pathlib import Path
 
@@ -53,12 +54,26 @@ st.html("""
 </style>
 """)
 
-# Make sure the database and tables exist (loads sample data on first run)
-db.init_db()
-
-# Folder where uploaded PDFs are saved, so the Review page can show them
+# Private workspaces on the public demo: every visitor (browser tab) gets their own
+# database and upload folder, so nobody can see anyone else's invoices. A workspace
+# lasts for that tab's session; files older than a day are cleaned up.
+# On your laptop (live mode with your own key) the one normal database is used.
 UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+if not demo.live_ai_available():
+    if "workspace_id" not in st.session_state:
+        st.session_state.workspace_id = uuid.uuid4().hex     # long random name nobody can guess
+        demo.clean_old_workspaces(db.DB_PATH.parent / "workspaces", UPLOAD_DIR)
+    workspace = st.session_state.workspace_id
+    (db.DB_PATH.parent / "workspaces").mkdir(exist_ok=True)
+    st.session_state.workspace_db = str(db.DB_PATH.parent / "workspaces" / f"{workspace}.db")
+    UPLOAD_DIR = UPLOAD_DIR / workspace
+# Every database call asks "whose session is this?" and opens that visitor's file
+# (button actions included). No workspace (your laptop) means the normal database.
+db.set_path_resolver(lambda: st.session_state.get("workspace_db"))
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+# Make sure the database and tables exist (loads vendors and POs on first run)
+db.init_db()
 
 # Streamlit reruns this whole file on every click, so normal variables are forgotten.
 # st.session_state is a small memory that survives those reruns.
@@ -315,10 +330,9 @@ def forget_key():
 
 
 def own_key_section():
-    st.info("**Use your own Anthropic API key.** Paste it below and Claude reads any invoice PDF live, "
-            "billed to your account (about one request per invoice). Your key stays in this browser session "
-            "only and is never stored. Demo data is shared with other visitors, so don't upload "
-            "confidential invoices.", icon=":material/key:")
+    st.info("**Use your own Anthropic API key.** Paste it below and Claude reads any invoice PDF. "
+            "Charges go to your Anthropic account. Your key and your invoices are private to you, "
+            "never stored, and gone when you close this tab.", icon=":material/key:")
     with st.container():
         key = st.text_input("Your Anthropic API key", type="password", key="own_key",
                             placeholder="sk-ant-...").strip()

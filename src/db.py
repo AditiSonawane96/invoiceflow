@@ -23,11 +23,27 @@ DB_PATH = Path(os.environ.get("INVOICEFLOW_DB", PROJECT_ROOT / "invoiceflow.db")
 SAMPLE_DIR = PROJECT_ROOT / "sample_data"
 
 
+# Private workspaces (public demo): each visitor gets their own database file.
+# The app gives us a small function that returns the current visitor's file
+# (it reads their session). If there is none, everyone uses DB_PATH as normal.
+_path_resolver = None
+
+
+def set_path_resolver(function):
+    global _path_resolver
+    _path_resolver = function
+
+
+def current_db_path():
+    path = _path_resolver() if _path_resolver else None
+    return Path(path) if path else DB_PATH
+
+
 # Open a connection to the database.
 # row_factory = sqlite3.Row lets us read columns by name, like row["name"],
 # instead of by position, like row[1].
 def get_connection():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(current_db_path())
     conn.row_factory = sqlite3.Row
     # SQLite does not enforce foreign keys unless we switch them on
     conn.execute("PRAGMA foreign_keys = ON")
@@ -180,8 +196,9 @@ def init_db():
 # Demo reset: delete the database file and build it again from the CSVs.
 # This wipes all uploaded invoices, approvals and audit history.
 def reset_db():
-    if DB_PATH.exists():
-        DB_PATH.unlink()
+    path = current_db_path()
+    if path.exists():
+        path.unlink()
     create_tables()
     load_sample_data()
 

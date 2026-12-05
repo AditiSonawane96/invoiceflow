@@ -3,19 +3,20 @@
 # How to run (from the project folder, with the venv switched on):
 #   python -m unittest tests.test_demo -v
 
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
-# Throwaway database, and force demo mode for these tests
-os.environ["INVOICEFLOW_DB"] = str(Path(tempfile.mkdtemp(prefix="invoiceflow_demotest_")) / "test.db")
-os.environ["INVOICEFLOW_DEMO"] = "1"
+# Throwaway database. Demo mode is switched on only while these tests run (see setUp),
+# so the other test files keep testing the normal app.
+os.environ.setdefault("INVOICEFLOW_DB", str(Path(tempfile.mkdtemp(prefix="invoiceflow_demotest_")) / "test.db"))
 
 import src.extract  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from src import db, demo  # noqa: E402
+from src import checks, db, demo  # noqa: E402
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
@@ -28,12 +29,14 @@ def no_claude(*args, **kwargs):
 class DemoMode(unittest.TestCase):
 
     def setUp(self):
+        os.environ["INVOICEFLOW_DEMO"] = "1"
         db.reset_db()
         self.real_extract = src.extract.extract_invoice
         src.extract.extract_invoice = no_claude
 
     def tearDown(self):
         src.extract.extract_invoice = self.real_extract
+        os.environ.pop("INVOICEFLOW_DEMO", None)
 
     def test_demo_mode_is_on(self):
         self.assertFalse(demo.live_ai_available())
@@ -76,13 +79,37 @@ class DemoMode(unittest.TestCase):
         at.text_input(key="own_key").input("sk-ant-test-not-a-real-key").run()
         self.assertFalse(at.exception)
         self.assertEqual(len(at.get("file_uploader")), 1)   # upload box appears
-        # The key is not written anywhere in the database
-        for table in ["invoices", "audit_log", "approvals"]:
-            for row in db.fetch_all(f"SELECT * FROM {table}"):
-                self.assertNotIn("sk-ant-test", str(row))
+        # The key is not written anywhere: not in this visitor's database file, nor the main one
+        for path in [Path(at.session_state["workspace_db"]), db.DB_PATH]:
+            if path.exists():
+                self.assertNotIn(b"sk-ant-test", path.read_bytes())
         # "Forget my key" clears it
         [b for b in at.button if b.label == "Forget my key"][0].click().run()
         self.assertEqual(at.text_input(key="own_key").value, "")
+
+
+    def test_visitors_cannot_see_each_others_invoices(self):
+        visitor_a = self.sign_in_ap()
+        visitor_b = self.sign_in_ap()
+        db_a = visitor_a.session_state["workspace_db"]
+        db_b = visitor_b.session_state["workspace_db"]
+        self.assertNotEqual(db_a, db_b)                  # separate private databases
+        self.assertNotEqual(Path(db_a), db.DB_PATH)      # and not the shared main one
+
+        # Visitor A adds an invoice (written straight into A's workspace)
+        data = json.loads(demo.SAVED_ANSWERS.read_text())["01_pixelcraft_good.pdf"]
+        db.set_path_resolver(lambda: db_a)
+        result = checks.run_all_checks(data, db.fetch_all("SELECT * FROM vendors"),
+                                       db.fetch_all("SELECT * FROM purchase_orders"), [])
+        db.save_invoice(data, result, "Uploaded", "x.pdf")
+        db.set_path_resolver(None)
+
+        visitor_a.run()
+        visitor_b.run()
+        texts_a = [m.value for m in visitor_a.markdown]
+        texts_b = [m.value for m in visitor_b.markdown]
+        self.assertIn("**PixelCraft Studio Pvt Ltd**", texts_a)      # A sees their invoice
+        self.assertNotIn("**PixelCraft Studio Pvt Ltd**", texts_b)   # B does not
 
 
 class OwnKeyIsUsed(unittest.TestCase):

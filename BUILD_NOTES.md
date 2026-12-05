@@ -187,3 +187,16 @@ Based on a senior-design review: organise each screen around the person's work, 
 **Update (5 Dec):** the sample picker was removed from the public Upload page. The highlighted box is now "Use your own Anthropic API key". So visitors without a key can still explore, the 12 sample invoices are loaded automatically in demo mode (6 clean ones sent to approvers, 6 with problems in the AP queue), and "Reset demo data" reloads them. No Claude calls are made for this.
 
 **Update (5 Dec, later):** built-in invoices removed from the public app completely: nothing is preloaded, and Reset demo data leaves it empty. Visitors add invoices only with their own API key. (The sample PDFs stay in the repo for the tests and the eval.)
+
+## Private workspaces on the public demo (5 Dec 2026)
+
+**Problem:** every visitor shared one database, so anyone could see invoices other visitors uploaded.
+
+**Fix**
+- In demo mode, each browser tab gets its own private workspace: a separate database file (`workspaces/<random id>.db`) and upload folder (`uploads/<random id>/`). The id is a long random value nobody can guess.
+- Every database call (including button actions) looks up the current visitor's workspace from their session (`db.set_path_resolver`), so data can never land in someone else's file.
+- A workspace lasts for that tab's session; files untouched for 24 hours are deleted automatically. "Reset demo data" clears only your own workspace.
+- On a laptop with a `.env` key (live mode), the normal single database is used, as before.
+- The key box now reads: "Charges go to your Anthropic account. Your key and your invoices are private to you, never stored, and gone when you close this tab."
+
+**Tests:** new two-visitor test: visitor A adds an invoice, visitor A sees it, visitor B does not, and both use separate databases, neither the shared one. The key test now checks the raw database files for the key. 34 of 34 pass.

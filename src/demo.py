@@ -13,6 +13,8 @@
 import hashlib
 import json
 import os
+import shutil
+import time
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
@@ -60,3 +62,15 @@ def _answers_by_fingerprint():
 def saved_answer_for(pdf_bytes):
     answer = _answers_by_fingerprint().get(fingerprint(pdf_bytes))
     return dict(answer) if answer else None
+
+
+# Delete private workspaces (databases and upload folders) not touched for a day,
+# so the public server does not fill up with old visitors' files.
+def clean_old_workspaces(workspace_dir, upload_dir, max_age_hours=24):
+    cutoff = time.time() - max_age_hours * 3600
+    for folder, pattern in ((workspace_dir, "*.db"), (upload_dir, "*")):
+        if not folder.exists():
+            continue
+        for item in folder.glob(pattern):
+            if item.stat().st_mtime < cutoff:
+                shutil.rmtree(item, ignore_errors=True) if item.is_dir() else item.unlink(missing_ok=True)
