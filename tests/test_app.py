@@ -101,6 +101,54 @@ class Screens(unittest.TestCase):
         self.assertIn("signin_Manager", [b.key for b in at.button])   # back on the sign-in screen
 
 
+class MoneySafety(unittest.TestCase):
+    """The two money bugs: double approval, and two invoices over-using one PO."""
+
+    def setUp(self):
+        load_sample_invoices()
+
+    def tearDown(self):
+        load_sample_invoices()
+
+    def billed(self, po_number):
+        return db.fetch_all("SELECT amount_billed FROM purchase_orders WHERE po_number = ?", (po_number,))[0]["amount_billed"]
+
+    def test_double_approval_changes_nothing(self):
+        # Invoice 2 (Priya, Rs 40,000) needs only the Manager
+        step = routing.steps_for(2)[0]
+        before = self.billed("PO-2026-102")
+        first = routing.decide(step["approval_id"], "Approved")
+        second = routing.decide(step["approval_id"], "Approved")      # double click / second tab
+        self.assertIn("Ready to pay", first)
+        self.assertIn("already decided", second)
+        self.assertEqual(self.billed("PO-2026-102") - before, 40_000)   # billed once, not twice
+        history = db.fetch_all("SELECT action FROM audit_log WHERE invoice_id = 2 AND action LIKE 'Approved%'")
+        self.assertEqual(len(history), 1)
+
+    def test_second_invoice_cannot_overuse_a_po(self):
+        # PO-2026-104 is 80,000; invoice 4 (75,000) is already waiting for approval on it.
+        # A new 10,000 invoice on the same PO must fail the PO check (only 5,000 really left).
+        data = {**json.loads(SAVED_ANSWERS.read_text())["04_brightprint_good.pdf"],
+                "invoice_number": "BP/200", "fee_amount": 10_000, "cgst": 900, "sgst": 900, "total_amount": 11_800}
+        result = checks.run_all_checks(data, db.fetch_all("SELECT * FROM vendors"),
+                                       routing.purchase_orders_with_commitments(), [])
+        po_check = next(c for c in result["checks"] if c["name"] == "PO match")
+        self.assertFalse(po_check["passed"])
+        self.assertIn("waiting for approval", po_check["message"])
+
+    def test_final_approval_refused_if_po_would_be_overbilled(self):
+        # Force a second 75,000 invoice onto PO-2026-104 (as if checks were bypassed),
+        # then fully approve the first one: the second's final approval must be refused.
+        with db.get_connection() as conn:
+            conn.execute("UPDATE invoices SET po_number = 'PO-2026-104', fee = 75000 WHERE invoice_id = 3")
+        for invoice_id in (4, 3):
+            for step in routing.steps_for(invoice_id):
+                message = routing.decide(step["approval_id"], "Approved")
+        self.assertIn("Can't approve", message)
+        self.assertEqual(self.billed("PO-2026-104"), 75_000)            # never more than the PO
+        self.assertEqual(db.get_invoice(3)["status"], "Pending approval")
+
+
 class SkipAhead(unittest.TestCase):
 
     def test_skip_moves_approval_and_msme_clocks(self):

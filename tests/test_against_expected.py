@@ -117,7 +117,8 @@ def main():
         existing = db.fetch_all(
             "SELECT invoice_id, vendor_id, invoice_number FROM invoices WHERE status NOT IN ('Blocked', 'Rejected')"
         )
-        result = checks.run_all_checks(data, vendors, db.fetch_all("SELECT * FROM purchase_orders"), existing)
+        # Same as the app: money on invoices already waiting for approval counts against each PO
+        result = checks.run_all_checks(data, vendors, routing.purchase_orders_with_commitments(), existing)
         status = "Uploaded" if result["status"] == "Passed" else result["status"]
         invoice_id = db.save_invoice(data, result, status, SAMPLES / "invoices" / row["file"])
         suggestion = tax.suggest_for(data, result, exclude_id=invoice_id)

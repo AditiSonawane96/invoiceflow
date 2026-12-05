@@ -186,9 +186,11 @@ def check_duplicate(data, vendor, existing_invoices):
     return _result("Duplicate", True, "Not a duplicate", on_fail="Blocked")
 
 
-# Remaining balance on a PO: what was agreed minus what is already billed
+# Remaining balance on a PO: what was agreed, minus what is already billed, minus what
+# is "committed" (fees on other invoices still waiting for approval against this PO).
+# "committed" is optional: a PO without it simply has nothing waiting.
 def po_balance(po):
-    return po["po_amount"] - po["amount_billed"]
+    return po["po_amount"] - po["amount_billed"] - (po.get("committed") or 0)
 
 
 # Suggest open POs for this vendor whose balance covers the fee.
@@ -232,10 +234,12 @@ def check_po(data, vendor, purchase_orders):
 
     balance = po_balance(po)
     if fee > balance:
+        waiting = po.get("committed") or 0
+        waiting_text = f", waiting for approval {rupees(waiting)}" if waiting else ""
         return (
             _result("PO match", False,
                     f"Fee {rupees(fee)} exceeds PO balance {rupees(balance)} "
-                    f"(PO {rupees(po['po_amount'])}, already billed {rupees(po['amount_billed'])})"),
+                    f"(PO {rupees(po['po_amount'])}, already billed {rupees(po['amount_billed'])}{waiting_text})"),
             po, [],
         )
     return _result("PO match", True, f"{po_number}: fee {rupees(fee)} within balance {rupees(balance)}"), po, []
@@ -250,6 +254,11 @@ def check_po(data, vendor, purchase_orders):
 #   existing_invoices: list of already saved invoices (for the duplicate check)
 def run_all_checks(data, vendors, purchase_orders, existing_invoices):
     vendor = match_vendor(data, vendors)
+    duplicate = check_duplicate(data, vendor, existing_invoices)
+    # A duplicate isn't new spending (it's the same bill again), so money waiting for
+    # approval isn't counted against the PO for it; its only problem is "Duplicate".
+    if not duplicate["passed"]:
+        purchase_orders = [{**po, "committed": 0} for po in purchase_orders]
     po_result, matched_po, suggestions = check_po(data, vendor, purchase_orders)
 
     checks = [
@@ -259,7 +268,7 @@ def run_all_checks(data, vendors, purchase_orders, existing_invoices):
         check_gstin(data, vendor),
         check_gst_type(data),
         check_maths(data),
-        check_duplicate(data, vendor, existing_invoices),
+        duplicate,
         po_result,
     ]
 

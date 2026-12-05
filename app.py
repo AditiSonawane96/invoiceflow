@@ -209,7 +209,9 @@ def run_checks(data, exclude_id=None):
     return checks.run_all_checks(
         data,
         vendors=db.fetch_all("SELECT * FROM vendors"),
-        purchase_orders=db.fetch_all("SELECT * FROM purchase_orders"),
+        # POs with "committed" money (other invoices waiting for approval), so two
+        # invoices can't over-use one PO together
+        purchase_orders=routing.purchase_orders_with_commitments(exclude_id),
         existing_invoices=existing,
     )
 
@@ -846,7 +848,10 @@ def approval_card(role, item):
         b1, b2, b3 = st.columns([1, 1, 1.4], vertical_alignment="center")
         if b1.button("Approve", type="primary", icon=":material/check:", width="stretch",
                      key=f"approve_{item['approval_id']}"):
-            flash(routing.decide(item["approval_id"], "Approved"))
+            message = routing.decide(item["approval_id"], "Approved")
+            # "Can't approve" / "already decided" get a warning icon instead of a tick
+            refused = message.startswith("Can't") or "already decided" in message
+            flash(message, ":material/warning:" if refused else ":material/check_circle:")
             st.rerun()
         if b2.button("Reject…", icon=":material/block:", width="stretch", key=f"reject_{item['approval_id']}"):
             reject_dialog(f"{item['vendor_name']} · {item['invoice_number']}",
@@ -931,16 +936,18 @@ def master_data_page():
     )
 
     st.markdown("### Purchase orders")
+    st.caption("Left = PO amount minus billed minus fees on invoices still waiting for approval.")
     st.dataframe(
         [
             {
                 "PO": po["po_number"], "Vendor": names.get(po["vendor_id"], po["vendor_id"]),
                 "Description": po["description"], "PO amount": money(po["po_amount"]),
-                "Billed": money(po["amount_billed"]), "Left": money(checks.po_balance(po)),
+                "Billed": money(po["amount_billed"]), "Waiting for approval": money(po["committed"]),
+                "Left": money(checks.po_balance(po)),
                 "Used": round(100 * po["amount_billed"] / po["po_amount"]) if po["po_amount"] else 0,
                 "Status": po["status"].capitalize(),
             }
-            for po in db.fetch_all("SELECT * FROM purchase_orders ORDER BY po_number")
+            for po in sorted(routing.purchase_orders_with_commitments(), key=lambda p: p["po_number"])
         ],
         hide_index=True, width="stretch",
         column_config={"Used": st.column_config.ProgressColumn("Used", min_value=0, max_value=100, format="%d%%")},

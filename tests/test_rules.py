@@ -68,6 +68,14 @@ class RuleChecks(unittest.TestCase):
         self.assertTrue(checks.check_po(invoice(fee_amount=80_000), VENDOR, [PO])[0]["passed"])
         self.assertFalse(checks.check_po(invoice(fee_amount=80_001), VENDOR, [PO])[0]["passed"])
 
+    def test_money_waiting_for_approval_counts_against_the_po(self):
+        # Balance 80,000 but 50,000 is already waiting for approval: only 30,000 is really left
+        busy_po = {**PO, "committed": 50_000}
+        self.assertTrue(checks.check_po(invoice(fee_amount=30_000), VENDOR, [busy_po])[0]["passed"])
+        result = checks.check_po(invoice(fee_amount=30_001), VENDOR, [busy_po])[0]
+        self.assertFalse(result["passed"])
+        self.assertIn("waiting for approval ₹50,000", result["message"])
+
     def test_missing_po_gets_a_suggestion(self):
         result, _, suggestions = checks.check_po(invoice(po_number=None), VENDOR, [PO])
         self.assertFalse(result["passed"])

@@ -13,7 +13,7 @@
 
 from datetime import datetime, timedelta
 
-from src import db
+from src import checks, db
 
 ROLES = ["Manager", "Finance lead", "Director"]
 
@@ -53,6 +53,23 @@ def hours_since(timestamp_text):
 
 
 # ---------- Database actions ----------
+
+# All purchase orders, each with "committed": the fees on invoices still waiting for
+# approval against it. Checks use this so two invoices can't over-use one PO together.
+#   exclude_id: leave out the invoice being checked (it must not count against itself)
+def purchase_orders_with_commitments(exclude_id=None):
+    pos = db.fetch_all("SELECT * FROM purchase_orders")
+    waiting = db.fetch_all(
+        """SELECT po_number, COALESCE(SUM(fee), 0) AS committed FROM invoices
+           WHERE status = 'Pending approval' AND invoice_id != ? AND po_number IS NOT NULL
+           GROUP BY po_number""",
+        (exclude_id if exclude_id is not None else -1,),
+    )
+    committed = {row["po_number"]: float(row["committed"]) for row in waiting}
+    for po in pos:
+        po["committed"] = committed.get(po["po_number"], 0.0)
+    return pos
+
 
 # Called when the AP executive confirms an invoice on the Review page.
 # Creates one approval row per required role. Only step 1 is "assigned" (active) now;
@@ -109,6 +126,27 @@ def decide(approval_id, decision, comment=""):
     with db.get_connection() as conn:
         step = dict(conn.execute("SELECT * FROM approvals WHERE approval_id = ?", (approval_id,)).fetchone())
         invoice_id, role = step["invoice_id"], step["approver_role"]
+        invoice = dict(conn.execute("SELECT * FROM invoices WHERE invoice_id = ?", (invoice_id,)).fetchone())
+
+        # Guard 1: a step can only be decided once, while it is active and the invoice is
+        # still waiting. A second click (double click, two tabs) changes nothing.
+        if step["decision"] is not None or step["assigned_at"] is None or invoice["status"] != "Pending approval":
+            return f"Invoice #{invoice_id} was already decided. Nothing changed."
+
+        # Guard 2: the final approval bills the fee to the PO, so check the PO still has
+        # enough left. If not, refuse (nothing changes) instead of over-billing it.
+        is_last_step = conn.execute(
+            "SELECT COUNT(*) FROM approvals WHERE invoice_id = ? AND step_order > ?",
+            (invoice_id, step["step_order"]),
+        ).fetchone()[0] == 0
+        if decision == "Approved" and is_last_step and invoice["po_number"]:
+            po = conn.execute("SELECT * FROM purchase_orders WHERE po_number = ?", (invoice["po_number"],)).fetchone()
+            if po is not None:
+                left = po["po_amount"] - po["amount_billed"]
+                if (invoice["fee"] or 0) > left + 0.5:
+                    return (f"Can't approve invoice #{invoice_id}: {invoice['po_number']} only has "
+                            f"{checks.rupees(left)} left for a fee of {checks.rupees(invoice['fee'] or 0)}. "
+                            "Reject it, or ask for the PO to be increased.")
 
         # Save the decision on this step
         conn.execute(
@@ -137,7 +175,6 @@ def decide(approval_id, decision, comment=""):
             return f"Invoice #{invoice_id} approved. Now waiting for {next_step['approver_role']}."
 
         # Last step approved: ready to pay, and bill the fee against the PO
-        invoice = dict(conn.execute("SELECT * FROM invoices WHERE invoice_id = ?", (invoice_id,)).fetchone())
         conn.execute("UPDATE invoices SET status = 'Ready to pay' WHERE invoice_id = ?", (invoice_id,))
         conn.execute(
             "UPDATE purchase_orders SET amount_billed = amount_billed + ? WHERE po_number = ?",

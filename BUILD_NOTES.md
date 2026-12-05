@@ -200,3 +200,15 @@ Based on a senior-design review: organise each screen around the person's work, 
 - The key box now reads: "Charges go to your Anthropic account. Your key and your invoices are private to you, never stored, and gone when you close this tab."
 
 **Tests:** new two-visitor test: visitor A adds an invoice, visitor A sees it, visitor B does not, and both use separate databases, neither the shared one. The key test now checks the raw database files for the key. 34 of 34 pass.
+
+## Money safety fixes (5 Dec 2026)
+
+**1. Double approval:** an approver clicking Approve twice (or in two tabs) used to approve the step twice, and on the last step bill the PO twice. `routing.decide()` now only acts on a step that is active, undecided, and whose invoice is still Pending approval; otherwise it says "already decided" and changes nothing.
+
+**2. Two invoices over-using one PO:** the PO balance used to count only fully approved invoices, so two invoices that each fit could together over-bill a PO.
+- At Review, fees on invoices still waiting for approval now count against the PO ("committed"). The PO check message shows it, e.g. "PO ₹80,000, already billed ₹0, waiting for approval ₹75,000".
+- At the final approval, a last check refuses the approval if the PO no longer has enough left, so a PO can never be over-billed. The approver sees "Can't approve ... Reject it, or ask for the PO to be increased."
+- A blocked duplicate isn't new spending, so waiting money isn't counted against the PO for it (its only problem stays "Duplicate").
+- Master data shows a "Waiting for approval" column per PO.
+
+**Tests:** 4 new (double approval bills once; second invoice fails the PO check; final approval refused instead of over-billing; committed money in the PO check). 46 of 46 pass; answer key 12 of 12 (now using the same PO rule as the app); eval passes.
