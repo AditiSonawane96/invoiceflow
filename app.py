@@ -1115,8 +1115,6 @@ def demo_tools():
         st.caption("Start over: deletes all uploaded invoices and approvals.")
         if st.button("Reset demo data", width="stretch"):
             db.reset_db()
-            if not demo.live_ai_available():
-                load_demo_invoices()
             st.session_state.last_upload = None
             st.session_state.queue_version += 1
             st.success("Back to a fresh start.")
@@ -1134,25 +1132,6 @@ def demo_tools():
                 parts = [f"{waiting} waiting for approval"] if waiting else []
                 parts += [f"{msme} MSME deadline(s)"] if msme else []
                 st.success(f"Skipped ahead {label}: " + " and ".join(parts) + " moved.")
-
-
-# Demo version: load the 12 sample invoices (with Claude's saved readings) so every
-# screen has something to explore. Clean ones go to the approvers; the 6 with
-# problems wait in the AP review queue.
-def load_demo_invoices():
-    answers = json.loads(demo.SAVED_ANSWERS.read_text())
-    for path in sorted((Path(__file__).resolve().parent / "sample_data" / "invoices").glob("*.pdf")):
-        data = answers[path.name]
-        result = run_checks(data)
-        status = status_from(result)
-        invoice_id = db.save_invoice(data, result, status, path)
-        apply_tds(invoice_id, data, result)
-        if status == "Uploaded":
-            routing.send_for_approval(invoice_id)
-
-
-if not demo.live_ai_available() and not db.fetch_all("SELECT 1 FROM invoices LIMIT 1"):
-    load_demo_invoices()
 
 
 # Not signed in yet: show only the sign-in screen

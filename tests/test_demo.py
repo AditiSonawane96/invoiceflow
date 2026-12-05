@@ -47,7 +47,7 @@ class DemoMode(unittest.TestCase):
     def test_other_pdfs_are_refused(self):
         self.assertIsNone(demo.saved_answer_for(b"%PDF-1.4 some other invoice"))
 
-    def test_upload_page_highlights_own_key_and_samples_are_preloaded(self):
+    def test_upload_page_highlights_own_key_and_starts_empty(self):
         at = AppTest.from_file(APP, default_timeout=30)
         at.run()
         at.button(key="signin_AP executive").click().run()
@@ -56,10 +56,8 @@ class DemoMode(unittest.TestCase):
         self.assertTrue(any("own Anthropic API key" in i.value for i in at.info))
         self.assertEqual(len(at.selectbox), 0)
         self.assertEqual(len(at.get("file_uploader")), 0)   # upload box only after a key is entered
-        # The 12 samples were loaded automatically (without calling Claude)
-        statuses = [r["status"] for r in db.fetch_all("SELECT status FROM invoices")]
-        self.assertEqual(len(statuses), 12)
-        self.assertEqual(statuses.count("Pending approval"), 6)
+        # No built-in invoices: the app starts empty
+        self.assertEqual(db.fetch_all("SELECT COUNT(*) AS n FROM invoices")[0]["n"], 0)
 
     def sign_in_ap(self):
         at = AppTest.from_file(APP, default_timeout=30)

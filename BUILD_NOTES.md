@@ -185,3 +185,5 @@ Based on a senior-design review: organise each screen around the person's work, 
 **Tests:** 4 new tests in `tests/test_demo.py`: a bad-looking key is caught, a key shows the upload box and is not stored anywhere in the database, "Forget my key" clears it, and `extract_invoice` sends the visitor's key (not the server's) to Claude. 33 of 33 pass. Checked in Chrome with a fake key (no real key typed into the browser).
 
 **Update (5 Dec):** the sample picker was removed from the public Upload page. The highlighted box is now "Use your own Anthropic API key". So visitors without a key can still explore, the 12 sample invoices are loaded automatically in demo mode (6 clean ones sent to approvers, 6 with problems in the AP queue), and "Reset demo data" reloads them. No Claude calls are made for this.
+
+**Update (5 Dec, later):** built-in invoices removed from the public app completely: nothing is preloaded, and Reset demo data leaves it empty. Visitors add invoices only with their own API key. (The sample PDFs stay in the repo for the tests and the eval.)
