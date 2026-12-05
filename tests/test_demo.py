@@ -59,5 +59,61 @@ class DemoMode(unittest.TestCase):
         self.assertEqual([r["invoice_number"] for r in saved], ["PC/2026/045"])   # sample 01
 
 
+    def sign_in_ap(self):
+        at = AppTest.from_file(APP, default_timeout=30)
+        at.run()
+        at.button(key="signin_AP executive").click().run()
+        return at
+
+    def test_wrong_looking_key_is_caught(self):
+        at = self.sign_in_ap()
+        at.text_input(key="own_key").input("hello").run()
+        self.assertTrue(any("sk-ant-" in w.value for w in at.warning))
+        self.assertEqual(len(at.get("file_uploader")), 0)   # no upload box for a bad key
+
+    def test_own_key_shows_upload_box_and_is_never_stored(self):
+        at = self.sign_in_ap()
+        at.text_input(key="own_key").input("sk-ant-test-not-a-real-key").run()
+        self.assertFalse(at.exception)
+        self.assertEqual(len(at.get("file_uploader")), 1)   # upload box appears
+        # The key is not written anywhere in the database
+        for table in ["invoices", "audit_log", "approvals"]:
+            for row in db.fetch_all(f"SELECT * FROM {table}"):
+                self.assertNotIn("sk-ant-test", str(row))
+        # "Forget my key" clears it
+        [b for b in at.button if b.label == "Forget my key"][0].click().run()
+        self.assertEqual(at.text_input(key="own_key").value, "")
+
+
+class OwnKeyIsUsed(unittest.TestCase):
+    """extract_invoice must send the visitor's key, not the server's, to Claude."""
+
+    def test_visitor_key_goes_to_claude(self):
+        import anthropic
+        used_keys = []
+
+        class FakeClient:
+            def __init__(self, api_key=None, **kwargs):
+                used_keys.append(api_key)
+                self.beta = self
+
+            @property
+            def messages(self):
+                return self
+
+            def create(self, **kwargs):
+                raise anthropic.APIConnectionError(request=None)
+
+        real = src.extract.anthropic.Anthropic
+        src.extract.anthropic.Anthropic = FakeClient
+        try:
+            pdf = demo.sample_files()[0]
+            result = src.extract.extract_invoice(pdf, api_key="sk-ant-visitor")
+        finally:
+            src.extract.anthropic.Anthropic = real
+        self.assertEqual(used_keys, ["sk-ant-visitor"])
+        self.assertFalse(result["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

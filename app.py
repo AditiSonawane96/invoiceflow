@@ -288,6 +288,7 @@ def upload_page():
             if st.button("Add this invoice", type="primary", icon=":material/add:"):
                 st.session_state.last_upload = process_upload(picked.name, picked.read_bytes())
                 st.rerun()
+        own_key_section()
         if st.session_state.last_upload is not None:
             show_upload_result(st.session_state.last_upload)
         show_recent_uploads()
@@ -312,6 +313,38 @@ def upload_page():
     if st.session_state.last_upload is not None:
         show_upload_result(st.session_state.last_upload)
     show_recent_uploads()
+
+
+# "Bring your own key": a visitor can paste their own Anthropic API key to have Claude
+# read any invoice live. Their key is used only in their browser session: it is never
+# saved to the database, the history, the logs or a file, and "Forget my key" removes it.
+def forget_key():
+    st.session_state.own_key = ""
+
+
+def own_key_section():
+    has_key = bool(st.session_state.get("own_key", "").strip())
+    with st.expander("Read your own invoice with your own Anthropic API key", icon=":material/key:",
+                     expanded=has_key):
+        st.markdown("Paste your Anthropic API key to have Claude read any invoice PDF live. "
+                    "Calls are billed to **your** account, about one request per invoice.  \n"
+                    ":gray[Your key stays in this browser session only and is never stored. "
+                    "Data in this demo is shared with other visitors, so don't upload confidential invoices.]")
+        key = st.text_input("Your Anthropic API key", type="password", key="own_key",
+                            placeholder="sk-ant-...").strip()
+        if not key:
+            return
+        if not key.startswith("sk-ant-"):
+            st.warning("That doesn't look like an Anthropic API key (they start with sk-ant-).")
+            return
+        st.button("Forget my key", icon=":material/delete:", on_click=forget_key)
+        uploaded = st.file_uploader("Invoice PDF (up to 10 MB)", type=["pdf"],
+                                    key=f"own_uploader_{st.session_state.uploader_key}")
+        if uploaded is not None and st.button("Read with Claude", type="primary", icon=":material/auto_awesome:"):
+            with st.spinner("Claude is reading the invoice..."):
+                st.session_state.last_upload = process_upload(uploaded.name, uploaded.getvalue(), api_key=key)
+            st.session_state.uploader_key += 1
+            st.rerun()
 
 
 # The latest invoices and where they are now
@@ -345,10 +378,11 @@ def go_to_review(invoice_id):
 # Save the PDF, read the fields, run the checks and save the invoice.
 #   file_name, pdf_bytes: the uploaded (or sample) PDF
 # Returns a dict describing what happened, for show_upload_result() to display.
-def process_upload(file_name, pdf_bytes):
-    # Demo mode: never call Claude. Use the saved answer if this is a sample PDF,
-    # otherwise refuse politely (and save nothing).
-    if not demo.live_ai_available():
+#   api_key: a visitor's own Anthropic key (public demo only), or None
+def process_upload(file_name, pdf_bytes, api_key=None):
+    # Demo mode without a visitor key: never call Claude. Use the saved answer if
+    # this is a sample PDF, otherwise refuse politely (and save nothing).
+    if not demo.live_ai_available() and not api_key:
         saved = demo.saved_answer_for(pdf_bytes)
         if saved is None:
             return {"file": file_name, "demo_refused": True}
@@ -362,9 +396,14 @@ def process_upload(file_name, pdf_bytes):
     pdf_path = UPLOAD_DIR / f"{stamp}_{file_name}"
     pdf_path.write_bytes(pdf_bytes)
 
-    # Live mode: Claude reads the PDF
+    # Live mode: Claude reads the PDF (with the visitor's key if they gave one)
     if result is None:
-        result = extract_invoice(pdf_path)
+        result = extract_invoice(pdf_path, api_key=api_key)
+        # With a visitor's key, an API problem (e.g. wrong key, no credit) saves nothing,
+        # so the shared demo does not fill up with empty invoices
+        if api_key and not result["ok"] and not result["raw"]:
+            pdf_path.unlink(missing_ok=True)
+            return {"file": file_name, "byok_error": result["error"]}
 
     # If extraction failed, save the invoice with empty fields. The checks will
     # then fail and mark it "Needs review", so a person can type the fields in.
@@ -383,6 +422,10 @@ def process_upload(file_name, pdf_bytes):
 
 # Draw the outcome of one upload as a single card: what happened and what to do next
 def show_upload_result(upload):
+    # A visitor's own key did not work: nothing was saved
+    if upload.get("byok_error"):
+        st.error(f"Claude could not read **{upload['file']}**: {upload['byok_error']}", icon=":material/key_off:")
+        return
     # Demo mode refused a PDF that is not one of the samples
     if upload.get("demo_refused"):
         st.warning(f"**{upload['file']}** is not one of the sample invoices. This public demo does not call "

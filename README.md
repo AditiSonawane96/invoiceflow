@@ -61,7 +61,7 @@ echo "ANTHROPIC_API_KEY=your-key-here" > .env
 streamlit run app.py
 ```
 
-**Demo mode:** without an API key the app runs in demo mode. It never calls Claude and uses Claude's saved readings of the 22 sample invoices instead, so the public version costs nothing to run. With a key in `.env`, Claude reads every upload live.
+**Demo mode:** without an API key the app runs in demo mode. It never calls Claude and uses Claude's saved readings of the 22 sample invoices instead, so the public version costs nothing to run. With a key in `.env`, Claude reads every upload live. On the public demo, visitors can also paste **their own** Anthropic API key to read any invoice live, billed to their account; the key is kept only for their browser session and never stored.
 
 Try the invoices in `sample_data/invoices/`. All the data is made up. Invoices 01 to 06 are clean and 07 to 12 each have one problem.
 
@@ -76,4 +76,4 @@ python -m tests.eval_extraction                          # AI extraction eval on
 python -m tests.eval_extraction --live                   # same, asking Claude again (costs a few cents)
 ```
 
-Latest results: 29 of 29 rule, screen and demo-mode tests pass, 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.
+Latest results: 33 of 33 rule, screen and demo-mode tests pass, 12 of 12 invoices match the answer key, and Claude read 100% of fields correctly on 22 invoices (the 12 samples plus 10 harder ones in `sample_data/eval/`), with the same answer on both runs. Details in `BUILD_NOTES.md`.

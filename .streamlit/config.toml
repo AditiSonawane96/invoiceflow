@@ -18,3 +18,6 @@ secondaryBackgroundColor = "#F3F4F9"
 
 [client]
 toolbarMode = "minimal"   # hide the developer menu (Deploy button etc.) in the top right
+
+[server]
+maxUploadSize = 10        # MB. Invoices are small; a low limit protects the public demo

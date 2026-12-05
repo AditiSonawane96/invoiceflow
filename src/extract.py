@@ -81,7 +81,13 @@ def _strip_code_fences(text):
 # Main function: give it a path to a PDF, get back a result dict:
 #   {"ok": True,  "data": {...fields...}, "raw": "<Claude's reply>", "error": None}
 #   {"ok": False, "data": None,           "raw": "<reply or ''>",    "error": "<what went wrong>"}
-def extract_invoice(pdf_path):
+#   api_key: a visitor's own key ("bring your own key" on the public demo).
+#            None means use the key from .env. The key is only passed to Claude,
+#            never stored or printed.
+def extract_invoice(pdf_path, api_key=None):
+    # A visitor's key gets its own client for this one call; otherwise reuse the .env client
+    client = anthropic.Anthropic(api_key=api_key) if api_key else get_client()
+
     # Step 1: read the PDF and encode it as base64 text
     with open(pdf_path, "rb") as f:
         pdf_base64 = base64.standard_b64encode(f.read()).decode("utf-8")
@@ -90,7 +96,7 @@ def extract_invoice(pdf_path):
     # The fallbacks setting means: if this model declines the request for safety
     # reasons, the API automatically retries on a suitable fallback model.
     try:
-        response = get_client().beta.messages.create(
+        response = client.beta.messages.create(
             model=MODEL,
             max_tokens=4000,
             betas=["server-side-fallback-2026-07-01"],
@@ -116,6 +122,8 @@ def extract_invoice(pdf_path):
         )
     # Handle the common API errors with a plain explanation for the user
     except anthropic.AuthenticationError:
+        if api_key:
+            return _failure("", "That API key was not accepted. Check it and try again.")
         return _failure("", "API key was rejected. Check ANTHROPIC_API_KEY in .env.")
     except anthropic.RateLimitError:
         return _failure("", "Too many requests right now. Wait a minute and try again.")

@@ -170,3 +170,16 @@ Based on a senior-design review: organise each screen around the person's work, 
 - The Claude client is now created only when a live reading is needed, so the app starts fine without a key.
 
 **Tests:** `tests/test_demo.py` (4 tests) replaces the Claude call with one that fails the test if it is ever used, then adds a sample through the app: it works and Claude is never called. All 22 samples have saved answers; other PDFs are refused. Full suite: 29 of 29 pass. Also checked in Chrome.
+
+## Bring your own key (5 Dec 2026)
+
+**What:** on the public demo, a visitor can paste their own Anthropic API key to have Claude read any invoice live, billed to their account. The owner's key is still never on the server.
+
+**Safety**
+- Key box is masked; the key lives only in that visitor's browser session (gone when the tab closes). It is never written to the database, history, logs or a file. "Forget my key" clears it.
+- A key that does not start with `sk-ant-` is caught before any call.
+- If Claude rejects the key (or there is no credit), nothing is saved, so the shared demo does not fill with empty invoices.
+- Uploads capped at 10 MB (`.streamlit/config.toml`).
+- Warning shown: calls are billed to the visitor; demo data is shared, so no confidential invoices.
+
+**Tests:** 4 new tests in `tests/test_demo.py`: a bad-looking key is caught, a key shows the upload box and is not stored anywhere in the database, "Forget my key" clears it, and `extract_invoice` sends the visitor's key (not the server's) to Claude. 33 of 33 pass. Checked in Chrome with a fake key (no real key typed into the browser).
