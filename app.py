@@ -14,6 +14,7 @@
 import base64
 import hashlib
 import json
+import os
 import uuid
 from datetime import date, datetime
 from pathlib import Path
@@ -62,6 +63,7 @@ st.html("""
 #                                           still there tomorrow
 #   3. Public app without those secrets:    each browser tab gets a temporary private
 #                                           workspace that ends with the tab
+#   (On your laptop without a key: still one normal database; paste a key in the app to read.)
 UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
 
 
@@ -73,6 +75,10 @@ def google_sign_in_ready():
 
 
 GOOGLE_ACCOUNTS = google_sign_in_ready()
+# Streamlit Community Cloud runs apps from /mount/src. Temporary per-tab workspaces are
+# only for the public server (as a safety net if the sign-in secrets are missing) and
+# the demo tests. Your laptop always keeps one normal database, with or without a key.
+ON_STREAMLIT_CLOUD = Path(__file__).resolve().as_posix().startswith("/mount/src")
 NEEDS_GOOGLE_SIGN_IN = GOOGLE_ACCOUNTS and not st.user.is_logged_in
 
 if GOOGLE_ACCOUNTS and st.user.is_logged_in:
@@ -80,7 +86,7 @@ if GOOGLE_ACCOUNTS and st.user.is_logged_in:
     # email itself is never used as a name. Same email -> same workspace every day.
     email = (st.user.email or "").strip().lower()
     st.session_state.workspace = "u_" + hashlib.sha256(email.encode()).hexdigest()[:24]
-elif not GOOGLE_ACCOUNTS and not demo.live_ai_available():
+elif not GOOGLE_ACCOUNTS and (ON_STREAMLIT_CLOUD or os.environ.get("INVOICEFLOW_DEMO") == "1"):
     if "workspace" not in st.session_state:
         st.session_state.workspace = "t_" + uuid.uuid4().hex     # long random name nobody can guess
         demo.clean_old_workspaces(db.DB_PATH.parent / "workspaces", UPLOAD_DIR)
@@ -358,11 +364,14 @@ def forget_key():
 
 
 def own_key_section():
+    temporary_tab = str(st.session_state.get("workspace", "")).startswith("t_")
     if GOOGLE_ACCOUNTS:
         privacy = ("Your key is never stored. Your invoices are saved privately to your account, "
                    "so they are still here next time you sign in.")
-    else:
+    elif temporary_tab:
         privacy = "Your key and your invoices are private to you, never stored, and gone when you close this tab."
+    else:
+        privacy = "Your key is never stored."
     st.info("**Use your own Anthropic API key.** Paste it below and Claude reads any invoice PDF. "
             "Charges go to your Anthropic account. " + privacy, icon=":material/key:")
     with st.container():
@@ -1259,7 +1268,7 @@ with st.sidebar:
             st.button("Log out", on_click=st.logout, icon=":material/logout:", width="stretch")
         else:
             st.button("Sign out", on_click=sign_out, icon=":material/logout:", width="stretch")
-    if not demo.live_ai_available() and not GOOGLE_ACCOUNTS:
+    if str(st.session_state.get("workspace", "")).startswith("t_"):
         st.caption(":material/info: Demo version")
     demo_tools()
 
