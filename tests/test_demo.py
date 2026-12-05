@@ -47,17 +47,19 @@ class DemoMode(unittest.TestCase):
     def test_other_pdfs_are_refused(self):
         self.assertIsNone(demo.saved_answer_for(b"%PDF-1.4 some other invoice"))
 
-    def test_adding_a_sample_works_without_claude(self):
+    def test_upload_page_highlights_own_key_and_samples_are_preloaded(self):
         at = AppTest.from_file(APP, default_timeout=30)
         at.run()
         at.button(key="signin_AP executive").click().run()
-        self.assertEqual(len(at.info), 0)   # no highlighted note on the Upload page
-        self.assertEqual(len(at.get("file_uploader")), 0)   # no upload box in the demo
-        [b for b in at.button if b.label == "Add this invoice"][0].click().run()
         self.assertFalse(at.exception)
-        saved = db.fetch_all("SELECT invoice_number FROM invoices")
-        self.assertEqual([r["invoice_number"] for r in saved], ["PC/2026/045"])   # sample 01
-
+        # The highlighted box is about bringing your own key; there is no sample picker
+        self.assertTrue(any("own Anthropic API key" in i.value for i in at.info))
+        self.assertEqual(len(at.selectbox), 0)
+        self.assertEqual(len(at.get("file_uploader")), 0)   # upload box only after a key is entered
+        # The 12 samples were loaded automatically (without calling Claude)
+        statuses = [r["status"] for r in db.fetch_all("SELECT status FROM invoices")]
+        self.assertEqual(len(statuses), 12)
+        self.assertEqual(statuses.count("Pending approval"), 6)
 
     def sign_in_ap(self):
         at = AppTest.from_file(APP, default_timeout=30)

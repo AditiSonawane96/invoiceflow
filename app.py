@@ -276,17 +276,10 @@ def reject_dialog(title, on_reject):
 def upload_page():
     live = demo.live_ai_available()
 
-    # Demo version (public app, no API key): no upload box, just pick one of the sample invoices
+    # Demo version (public app, no API key of its own): visitors bring their own key
     if not live:
-        page_header("Add an invoice", "Pick a sample vendor invoice. The system reads it and checks it for problems.")
+        page_header("Upload invoice", "Add a vendor invoice PDF. Claude reads it and the system checks it for problems.")
         show_flash()
-        samples = demo.sample_files()
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            picked = st.selectbox("Sample invoice", samples, format_func=lambda p: p.stem.replace("_", " "),
-                                  width="stretch")
-            if st.button("Add this invoice", type="primary", icon=":material/add:"):
-                st.session_state.last_upload = process_upload(picked.name, picked.read_bytes())
-                st.rerun()
         own_key_section()
         if st.session_state.last_upload is not None:
             show_upload_result(st.session_state.last_upload)
@@ -322,13 +315,11 @@ def forget_key():
 
 
 def own_key_section():
-    has_key = bool(st.session_state.get("own_key", "").strip())
-    with st.expander("Read your own invoice with your own Anthropic API key", icon=":material/key:",
-                     expanded=has_key):
-        st.markdown("Paste your Anthropic API key to have Claude read any invoice PDF live. "
-                    "Calls are billed to **your** account, about one request per invoice.  \n"
-                    ":gray[Your key stays in this browser session only and is never stored. "
-                    "Data in this demo is shared with other visitors, so don't upload confidential invoices.]")
+    st.info("**Use your own Anthropic API key.** Paste it below and Claude reads any invoice PDF live, "
+            "billed to your account (about one request per invoice). Your key stays in this browser session "
+            "only and is never stored. Demo data is shared with other visitors, so don't upload "
+            "confidential invoices.", icon=":material/key:")
+    with st.container():
         key = st.text_input("Your Anthropic API key", type="password", key="own_key",
                             placeholder="sk-ant-...").strip()
         if not key:
@@ -1124,6 +1115,8 @@ def demo_tools():
         st.caption("Start over: deletes all uploaded invoices and approvals.")
         if st.button("Reset demo data", width="stretch"):
             db.reset_db()
+            if not demo.live_ai_available():
+                load_demo_invoices()
             st.session_state.last_upload = None
             st.session_state.queue_version += 1
             st.success("Back to a fresh start.")
@@ -1141,6 +1134,25 @@ def demo_tools():
                 parts = [f"{waiting} waiting for approval"] if waiting else []
                 parts += [f"{msme} MSME deadline(s)"] if msme else []
                 st.success(f"Skipped ahead {label}: " + " and ".join(parts) + " moved.")
+
+
+# Demo version: load the 12 sample invoices (with Claude's saved readings) so every
+# screen has something to explore. Clean ones go to the approvers; the 6 with
+# problems wait in the AP review queue.
+def load_demo_invoices():
+    answers = json.loads(demo.SAVED_ANSWERS.read_text())
+    for path in sorted((Path(__file__).resolve().parent / "sample_data" / "invoices").glob("*.pdf")):
+        data = answers[path.name]
+        result = run_checks(data)
+        status = status_from(result)
+        invoice_id = db.save_invoice(data, result, status, path)
+        apply_tds(invoice_id, data, result)
+        if status == "Uploaded":
+            routing.send_for_approval(invoice_id)
+
+
+if not demo.live_ai_available() and not db.fetch_all("SELECT 1 FROM invoices LIMIT 1"):
+    load_demo_invoices()
 
 
 # Not signed in yet: show only the sign-in screen
